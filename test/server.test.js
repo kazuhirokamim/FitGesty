@@ -478,5 +478,11 @@ describe('FitGesty V1.5 — Suíte TDD de Hardening e Concorrência (Tear + Noes
       const resForbidden = await request('GET', '/api/leads', null, { Authorization: `Bearer ${staffToken}` });
       assert.equal(resForbidden.status, 403);
     });
+
+    test('[Edge Case] Frontend do lead-bot deve utilizar placeholders em conformidade com LGPD', () => {
+      const botCode = fs.readFileSync(path.join(__dirname, '../frontend/public/lead-bot.js'), 'utf-8');
+      assert.ok(botCode.includes('contato@exemplo.com'));
+      assert.ok(!botCode.includes('@academia.com.br'));
+    });
   });
 });

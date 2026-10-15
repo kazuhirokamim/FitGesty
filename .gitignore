@@ -19,3 +19,6 @@ Thumbs.db
 
 # Variáveis de ambiente
 .env
+
+# Tear runtime artifacts e reviews
+.tear/

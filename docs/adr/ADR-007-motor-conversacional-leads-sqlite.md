@@ -19,7 +19,7 @@ No contexto de captação de clientes para o FitGesty, enfrentando o alto custo 
 O FitGesty opera no mesmo mercado competitivo de softwares como Nextfit e Sistema Pacto. A engenharia reversa comprovou que formulários conversacionais com simulação de digitação, validação dialógica de nome e segmentação por porte aumentam drasticamente a geração de leads qualificados para demonstrações comerciais. As forças determinantes são:
 1. **Zero Dependências Externas:** O FitGesty não pode adicionar pacotes pesados de terceiros no `package.json`.
 2. **Custo Operacional Zero:** Ferramentas SaaS (Leadster, Typebot) cobram entre R$ 250 a R$ 800/mês.
-3. **Privacidade e LGPD:** Contatos comerciais e números de WhatsApp devem residir exclusivamente no banco local `fitgesty.sqlite`.
+3. **Privacidade e LGPD:** Contatos comerciais e números de WhatsApp devem residir exclusivamente no banco local `fitgesty.sqlite`, com sanitização estrita de dados sintéticos e ausência de e-mails pessoais no frontend.
 4. **Desempenho Extremo:** A landing page deve manter tempo de carregamento < 500ms e Lighthouse 100 sem scripts de tracking de terceiros bloqueáveis por ad-blockers.
 
 ## Opções Consideradas

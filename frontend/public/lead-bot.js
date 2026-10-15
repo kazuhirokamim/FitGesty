@@ -212,7 +212,7 @@
           await this.simulateTyping(650);
           this.addHostMessage('Qual é o seu melhor e-mail corporativo ou pessoal?');
           this.renderTextInput({
-            placeholder: 'seuemail@academia.com.br',
+            placeholder: 'contato@exemplo.com',
             type: 'email',
             onSubmit: (val) => {
               this.answers.email = val;
