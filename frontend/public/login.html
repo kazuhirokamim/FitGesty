@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>FitGesty - Login</title>
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="lead-bot.css">
   <style>
     .login-container {
       display: flex;
@@ -86,6 +87,13 @@
         • Funcionário: <code>funcionario</code> / Senha: <code>x</code><br>
         • Admin: <code>admin</code> / Senha: <code>x</code>
       </div>
+
+      <div style="margin-top: 1.5rem; text-align: center; border-top: 1px solid var(--border); padding-top: 1.25rem;">
+        <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 0.75rem;">Ainda não é cliente FitGesty?</p>
+        <button type="button" class="btn" data-open-demo-chat style="width: 100%; justify-content: center; background: rgba(139,92,246,0.12); border: 1px solid var(--primary); color: var(--primary-light); font-weight: 700; gap: 8px;">
+          <span>💬</span> Agendar Demonstração Gratuita
+        </button>
+      </div>
     </section>
   </main>
 
@@ -121,5 +129,6 @@
       }
     });
   </script>
+  <script src="lead-bot.js"></script>
 </body>
 </html>

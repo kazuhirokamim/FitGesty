@@ -84,9 +84,32 @@ function initDb(filePath = process.env.SQLITE_DB_PATH || DEFAULT_DB_PATH) {
       createdAt TEXT NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS leads_demonstracao (
+      id TEXT PRIMARY KEY,
+      nome TEXT NOT NULL,
+      whatsapp TEXT NOT NULL,
+      email TEXT,
+      segmento TEXT NOT NULL,
+      tamanho_alunos TEXT,
+      origem_url TEXT,
+      referrer TEXT,
+      user_agent TEXT,
+      dispositivo TEXT,
+      tempo_resposta_segundos INTEGER,
+      utm_source TEXT,
+      utm_medium TEXT,
+      utm_campaign TEXT,
+      utm_term TEXT,
+      utm_content TEXT,
+      status TEXT DEFAULT 'novo',
+      criado_em TEXT NOT NULL
+    );
+
     CREATE INDEX IF NOT EXISTS idx_members_email ON members(email);
     CREATE INDEX IF NOT EXISTS idx_resources_category ON resources(category);
     CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks(status);
+    CREATE INDEX IF NOT EXISTS idx_leads_criado_em ON leads_demonstracao(criado_em);
+    CREATE INDEX IF NOT EXISTS idx_leads_segmento ON leads_demonstracao(segmento);
   `);
 
   seedIfEmpty();
@@ -498,6 +521,73 @@ function buildDashboard() {
   };
 }
 
+// ── LEADS DE DEMONSTRAÇÃO (PILAR 5) ─────────────────────────────────────────
+function insertLead(data) {
+  const db = getDb();
+  const id = data.id || crypto.randomUUID();
+  const criadoEm = data.criado_em || new Date().toISOString();
+  db.prepare(`
+    INSERT INTO leads_demonstracao (
+      id, nome, whatsapp, email, segmento, tamanho_alunos,
+      origem_url, referrer, user_agent, dispositivo, tempo_resposta_segundos,
+      utm_source, utm_medium, utm_campaign, utm_term, utm_content,
+      status, criado_em
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(
+    id,
+    data.nome,
+    data.whatsapp,
+    data.email || null,
+    data.segmento,
+    data.tamanho_alunos || null,
+    data.origem_url || null,
+    data.referrer || null,
+    data.user_agent || null,
+    data.dispositivo || null,
+    data.tempo_resposta_segundos || null,
+    data.utm_source || null,
+    data.utm_medium || null,
+    data.utm_campaign || null,
+    data.utm_term || null,
+    data.utm_content || null,
+    data.status || 'novo',
+    criadoEm
+  );
+  return getLeadById(id);
+}
+
+function getLeads(filters = {}) {
+  const db = getDb();
+  let query = 'SELECT * FROM leads_demonstracao';
+  const params = [];
+  const clauses = [];
+
+  if (filters.status) {
+    clauses.push('status = ?');
+    params.push(filters.status);
+  }
+  if (filters.segmento) {
+    clauses.push('segmento = ?');
+    params.push(filters.segmento);
+  }
+  if (clauses.length > 0) {
+    query += ' WHERE ' + clauses.join(' AND ');
+  }
+  query += ' ORDER BY criado_em DESC';
+  return db.prepare(query).all(...params);
+}
+
+function getLeadById(id) {
+  const db = getDb();
+  return db.prepare('SELECT * FROM leads_demonstracao WHERE id = ?').get(id) || null;
+}
+
+function updateLeadStatus(id, status) {
+  const db = getDb();
+  db.prepare('UPDATE leads_demonstracao SET status = ? WHERE id = ?').run(status, id);
+  return getLeadById(id);
+}
+
 module.exports = {
   getDb,
   initDb,
@@ -523,5 +613,9 @@ module.exports = {
   getAnnouncementById,
   insertAnnouncement,
   deleteAnnouncement,
-  buildDashboard
+  buildDashboard,
+  insertLead,
+  getLeads,
+  getLeadById,
+  updateLeadStatus
 };

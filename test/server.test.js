@@ -376,4 +376,106 @@ describe('FitGesty V1.5 — Suíte TDD de Hardening e Concorrência (Tear + Noes
       assert.equal(res404.status, 404);
     });
   });
+
+  describe('Pilar 5: Motor Conversacional de Leads (Padrão Sistema Pacto + SQLite WAL)', () => {
+    test('[Happy Path] Deve capturar lead completo com UTMs e persistir em SQLite WAL', async () => {
+      const payload = {
+        answers: {
+          fullName: 'Rodrigo Medeiros',
+          whatsapp: '(11) 98765-4321',
+          email: 'rodrigo@crossfitbox.com.br',
+          businessType: 'Box CrossFit',
+          studentCount: '101 a 300 alunos',
+          consent: true
+        },
+        metadata: {
+          originUrl: 'https://fitgesty.com.br/?utm_source=google&utm_campaign=conversao',
+          referrer: 'https://google.com.br',
+          userAgent: 'Mozilla/5.0 Mac',
+          device: 'desktop',
+          durationSeconds: 28,
+          utms: {
+            source: 'google',
+            medium: 'cpc',
+            campaign: 'conversao',
+            term: 'sistema academia',
+            content: 'btn_hero'
+          }
+        }
+      };
+
+      const res = await request('POST', '/api/leads/capturar', payload);
+      assert.equal(res.status, 201);
+      assert.ok(res.body.ok);
+      assert.ok(res.body.leadId);
+
+      const leadInDb = db.getLeadById(res.body.leadId);
+      assert.ok(leadInDb);
+      assert.equal(leadInDb.nome, 'Rodrigo Medeiros');
+      assert.equal(leadInDb.whatsapp, '(11) 98765-4321');
+      assert.equal(leadInDb.segmento, 'Box CrossFit');
+      assert.equal(leadInDb.tamanho_alunos, '101 a 300 alunos');
+      assert.equal(leadInDb.utm_source, 'google');
+      assert.equal(leadInDb.utm_campaign, 'conversao');
+      assert.equal(leadInDb.status, 'novo');
+    });
+
+    test('[Edge Case] Deve sanitizar inputs contra XSS ao capturar lead', async () => {
+      const xssPayload = {
+        answers: {
+          fullName: 'Hacker <script>alert("XSS")</script>',
+          whatsapp: '(21) 99999-8888',
+          email: 'hacker@test.com',
+          businessType: 'Studio <img src=x onerror=alert(1)>',
+          studentCount: 'Até 80 alunos',
+          consent: true
+        },
+        metadata: {
+          originUrl: 'https://fitgesty.com.br/',
+          utms: {}
+        }
+      };
+
+      const res = await request('POST', '/api/leads/capturar', xssPayload);
+      assert.equal(res.status, 201);
+
+      const lead = db.getLeadById(res.body.leadId);
+      assert.ok(!lead.nome.includes('<script>'));
+      assert.match(lead.nome, /&lt;script&gt;/);
+      assert.ok(!lead.segmento.includes('<img'));
+    });
+
+    test('[Error Path] Deve rejeitar requisição com campos obrigatórios ausentes ou telefone inválido', async () => {
+      const resNoName = await request('POST', '/api/leads/capturar', {
+        answers: { whatsapp: '11999998888', businessType: 'Academia' }
+      });
+      assert.equal(resNoName.status, 400);
+      assert.match(resNoName.body.error, /obrigat[oó]rio/i);
+
+      const resBadPhone = await request('POST', '/api/leads/capturar', {
+        answers: { fullName: 'Teste', whatsapp: '123', businessType: 'Academia' }
+      });
+      assert.equal(resBadPhone.status, 400);
+      assert.match(resBadPhone.body.error, /telefone|whatsapp/i);
+    });
+
+    test('[Happy Path] Admin autenticado deve listar leads ordenados por data decrescente', async () => {
+      const adminToken = auth.generateToken({ id: 'admin-1', email: 'admin@fitgesty.com', role: 'admin' });
+      const res = await request('GET', '/api/leads', null, { Authorization: `Bearer ${adminToken}` });
+
+      assert.equal(res.status, 200);
+      assert.ok(Array.isArray(res.body));
+      assert.ok(res.body.length >= 2);
+      assert.ok(res.body[0].nome);
+    });
+
+    test('[Error Path] Requisição para /api/leads sem autenticação ou sem perfil admin deve ser rejeitada', async () => {
+      const resNoAuth = await request('GET', '/api/leads');
+      assert.equal(resNoAuth.status, 401);
+
+      const staffToken = auth.generateToken({ id: 'staff-1', email: 'staff@fitgesty.com', role: 'funcionario' });
+      const resForbidden = await request('GET', '/api/leads', null, { Authorization: `Bearer ${staffToken}` });
+      assert.equal(resForbidden.status, 403);
+    });
+  });
 });

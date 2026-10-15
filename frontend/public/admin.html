@@ -180,6 +180,12 @@
         <div class="hint">▸ Clique para visualizar</div>
         <span class="arrow">▾</span>
       </div>
+      <div class="metric-card" data-target="sec-leads" onclick="toggleSection('sec-leads', this)" title="Clique para ver leads de demonstração">
+        <div id="metric-leads" class="value">0</div>
+        <div class="label">Leads Qualificados</div>
+        <div class="hint">▸ Pipeline de Vendas</div>
+        <span class="arrow">▾</span>
+      </div>
     </section>
 
     <!-- ── SEÇÃO: ALUNOS ── -->
@@ -337,6 +343,22 @@
             <tr><th>Título</th><th>Público</th><th>Prévia</th><th>Ações</th></tr>
           </thead>
           <tbody id="tableAnnouncements"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ── SEÇÃO: LEADS QUALIFICADOS ── -->
+    <section id="sec-leads" class="admin-sections collapsed" aria-labelledby="head-leads">
+      <div class="sec-head">
+        <h2 id="head-leads">Pipeline de Leads e Demonstrações</h2>
+        <span class="badge-section-tag">Conversão</span>
+      </div>
+      <div class="table-container">
+        <table>
+          <thead>
+            <tr><th>Data/Hora</th><th>Nome</th><th>WhatsApp</th><th>Segmento / Tamanho</th><th>Status</th><th>Origem (UTM)</th></tr>
+          </thead>
+          <tbody id="tableLeads"></tbody>
         </table>
       </div>
     </section>
@@ -597,5 +619,6 @@
 
     window.onload = loadAll;
   </script>
+  <script src="admin-leads.js"></script>
 </body>
 </html>

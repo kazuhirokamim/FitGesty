@@ -43,6 +43,16 @@ function send(res, status, payload, headers = {}) {
   res.end(body);
 }
 
+function escapeHtml(str) {
+  if (typeof str !== 'string') return str;
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
+
 function sendStatic(req, res, filePath) {
   const ext = path.extname(filePath).toLowerCase();
   const contentTypes = {
@@ -193,6 +203,78 @@ async function handleApi(req, res, url) {
   // Rota: Estatísticas Consolidadas
   if (pathname === '/api/dashboard' && method === 'GET') {
     return send(res, STATUS.OK, db.buildDashboard());
+  }
+
+  // ── ROTA: CAPTURA CONVERSACIONAL DE LEADS (PILAR 5 - PÚBLICA) ──────────────
+  if (pathname === '/api/leads/capturar' && method === 'POST') {
+    const payload = await parseBody(req);
+    const answers = payload?.answers;
+    const metadata = payload?.metadata || {};
+
+    if (!answers || typeof answers !== 'object') {
+      return send(res, STATUS.BAD_REQUEST, { error: 'Payload de respostas inválido ou ausente' });
+    }
+
+    const fullName = String(answers.fullName || '').trim();
+    const whatsapp = String(answers.whatsapp || '').trim();
+    const businessType = String(answers.businessType || '').trim();
+
+    if (!fullName || !whatsapp || !businessType) {
+      return send(res, STATUS.BAD_REQUEST, { error: 'Nome, WhatsApp e Segmento são campos obrigatórios' });
+    }
+
+    const cleanPhoneDigits = whatsapp.replace(/\D/g, '');
+    if (cleanPhoneDigits.length < 10) {
+      return send(res, STATUS.BAD_REQUEST, { error: 'Número de WhatsApp / telefone inválido (mínimo 10 dígitos com DDD)' });
+    }
+
+    // Sanitização rigorosa contra XSS com escapeHtml
+    const safeData = {
+      nome: escapeHtml(fullName),
+      whatsapp: escapeHtml(whatsapp),
+      email: answers.email ? escapeHtml(String(answers.email).trim()) : null,
+      segmento: escapeHtml(businessType),
+      tamanho_alunos: answers.studentCount ? escapeHtml(String(answers.studentCount).trim()) : null,
+      origem_url: metadata.originUrl ? escapeHtml(String(metadata.originUrl).trim()) : null,
+      referrer: metadata.referrer ? escapeHtml(String(metadata.referrer).trim()) : null,
+      user_agent: metadata.userAgent ? escapeHtml(String(metadata.userAgent).trim()) : null,
+      dispositivo: metadata.device === 'mobile' ? 'mobile' : 'desktop',
+      tempo_resposta_segundos: Number.isFinite(metadata.durationSeconds) ? Math.max(0, Math.floor(metadata.durationSeconds)) : null,
+      utm_source: metadata.utms?.source ? escapeHtml(String(metadata.utms.source).trim()) : null,
+      utm_medium: metadata.utms?.medium ? escapeHtml(String(metadata.utms.medium).trim()) : null,
+      utm_campaign: metadata.utms?.campaign ? escapeHtml(String(metadata.utms.campaign).trim()) : null,
+      utm_term: metadata.utms?.term ? escapeHtml(String(metadata.utms.term).trim()) : null,
+      utm_content: metadata.utms?.content ? escapeHtml(String(metadata.utms.content).trim()) : null,
+      status: 'novo'
+    };
+
+    try {
+      const createdLead = db.insertLead(safeData);
+      return send(res, STATUS.CREATED, { ok: true, leadId: createdLead.id, lead: createdLead });
+    } catch (err) {
+      return send(res, STATUS.SERVER_ERROR, { error: 'Falha ao registrar lead no banco de dados' });
+    }
+  }
+
+  // ── ROTA: LISTAGEM DE LEADS (PILAR 5 - PROTEGIDA POR RBAC ADMIN) ───────────
+  if (pathname === '/api/leads' && method === 'GET') {
+    const authHeader = req.headers['authorization'] || '';
+    if (!authHeader.startsWith('Bearer ')) {
+      return send(res, STATUS.UNAUTHORIZED, { error: 'Token de autenticação obrigatório' });
+    }
+    const token = authHeader.slice(7);
+    const decoded = auth.verifyToken(token);
+    if (!decoded) {
+      return send(res, STATUS.UNAUTHORIZED, { error: 'Token expirado ou inválido' });
+    }
+    if (decoded.role !== 'admin') {
+      return send(res, STATUS.FORBIDDEN, { error: 'Acesso restrito ao perfil de Administrador' });
+    }
+
+    const statusFilter = searchParams.get('status') || '';
+    const segmentoFilter = searchParams.get('segmento') || '';
+    const leads = db.getLeads({ status: statusFilter, segmento: segmentoFilter });
+    return send(res, STATUS.OK, leads);
   }
 
   // Rotas de Concorrência Crítica: Reserva e Liberação Atômica

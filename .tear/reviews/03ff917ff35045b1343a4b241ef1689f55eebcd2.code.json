@@ -1,0 +1,21 @@
+{
+  "sha": "03ff917ff35045b1343a4b241ef1689f55eebcd2",
+  "branch": "feature/002-motor-conversacional-leads",
+  "lane": "code",
+  "base": "origin/dev",
+  "pass": true,
+  "verdict": "GOLDEN",
+  "critical": 0,
+  "major": 0,
+  "minor": 0,
+  "reviewer": "tear-code-reviewer",
+  "reviewer_agent": "tear-code-reviewer",
+  "author": "kazuhirokamim@gmail.com",
+  "notes": "",
+  "nonce": null,
+  "signature": null,
+  "repro": null,
+  "evidence": null,
+  "contextHash": "9956159b53b33b1646c5d73b1272d8e40e8a41263708a590b77512dd635cc413",
+  "reviewed_at": "2026-10-15T12:12:39.301Z"
+}
