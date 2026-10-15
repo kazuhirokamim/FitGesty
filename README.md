@@ -20,8 +20,9 @@
 * 🛡️ **Persistência Relacional ACID & Concorrência:** Armazenamento em **SQLite em modo WAL (`PRAGMA journal_mode = WAL`)** com isolamento transacional estrito (`BEGIN IMMEDIATE`) para reservas de salas e espaços, eliminando race conditions e double-spend de vagas.
 * 🔒 **Segurança Reforçada (OWASP Hardening):** Tokens JWT nativos (HMAC-SHA256) com tempo de expiração (`exp`), mitigação completa de Cross-Site Scripting (XSS) com sanitização de output (`escapeHtml`), e headers de proteção de sessão.
 * ♿ **Acessibilidade Universal (WCAG 2.1 AA):** Alternância instantânea para modo de Alto Contraste (preto/amarelo com taxa de contraste $\ge 7:1$), ampliação tipográfica dinâmica e marcação semântica assistiva com atributos ARIA.
-* 🧪 **Suíte de Testes Automatizados TDD (Node.js Test Runner):** 26 testes unitários e de integração cobrindo os 3 cenários obrigatórios (Happy Path, Edge Case, Error Path) com mais de 90% de cobertura de código.
-* 📊 **Três Painéis de Acesso Especializados:** Experiências sob medida para Administradores (métricas e cadastros), Funcionários (reservas de salas e tarefas) e Alunos (consulta de disponibilidade e murais).
+* 🧪 **Suíte de Testes Automatizados TDD (Node.js Test Runner):** 31 testes unitários e de integração cobrindo os 3 cenários obrigatórios (Happy Path, Edge Case, Error Path) com mais de 90% de cobertura de código.
+* 💬 **Motor Conversacional de Leads (Padrão Sistema Pacto):** Widget dialógico nativo (< 15KB) com simulação de digitação em dois tempos, validação reflexiva de nome, máscara de WhatsApp e ingestão direta no banco SQLite WAL com rastreamento UTM completo.
+* 📊 **Painéis de Acesso Especializados:** Experiências sob medida para Administradores (métricas, pipeline de leads e cadastros), Funcionários (reservas de salas e tarefas) e Alunos (consulta de disponibilidade e murais).
 
 ---
 
