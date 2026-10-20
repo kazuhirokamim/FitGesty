@@ -384,7 +384,7 @@ describe('FitGesty V1.5 — Suíte TDD de Hardening e Concorrência (Tear + Noes
         answers: {
           fullName: 'Rodrigo Medeiros',
           whatsapp: '(11) 98765-4321',
-          email: 'rodrigo@crossfitbox.com.br',
+          email: 'rodrigo@exemplo.com',
           businessType: 'Box CrossFit',
           studentCount: '101 a 300 alunos',
           consent: true
@@ -461,7 +461,7 @@ describe('FitGesty V1.5 — Suíte TDD de Hardening e Concorrência (Tear + Noes
     });
 
     test('[Happy Path] Admin autenticado deve listar leads ordenados por data decrescente', async () => {
-      const adminToken = auth.generateToken({ id: 'admin-1', email: 'admin@fitgesty.com', role: 'admin' });
+      const adminToken = auth.generateToken({ id: 'admin-1', email: 'admin@test.com', role: 'admin' });
       const res = await request('GET', '/api/leads', null, { Authorization: `Bearer ${adminToken}` });
 
       assert.equal(res.status, 200);
@@ -474,7 +474,7 @@ describe('FitGesty V1.5 — Suíte TDD de Hardening e Concorrência (Tear + Noes
       const resNoAuth = await request('GET', '/api/leads');
       assert.equal(resNoAuth.status, 401);
 
-      const staffToken = auth.generateToken({ id: 'staff-1', email: 'staff@fitgesty.com', role: 'funcionario' });
+      const staffToken = auth.generateToken({ id: 'staff-1', email: 'staff@test.com', role: 'funcionario' });
       const resForbidden = await request('GET', '/api/leads', null, { Authorization: `Bearer ${staffToken}` });
       assert.equal(resForbidden.status, 403);
     });

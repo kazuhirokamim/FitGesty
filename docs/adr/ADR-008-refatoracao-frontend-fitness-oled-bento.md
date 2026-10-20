@@ -53,6 +53,7 @@ A auditoria de baseline executada pelo `frontend-sentinel` identificou sintomas 
 - **Conformidade com a Regra Ponytail #24:** Nenhum arquivo excede 450 linhas (redução de mais de 45% sobre o limite de 700 linhas).
 - **Acessibilidade WCAG AA:** Contraste superior a 7:1 em texto normal e botões com atalhos de alto contraste e redimensionamento de fonte.
 - **Suíte TDD Intacta:** 39/39 testes verdes mantidos com 100% de sucesso.
+- **Conformidade LGPD:** Sanitização rigorosa de placeholders e massa de testes com domínios autorizados (`@exemplo.com`, `@test.com`), impedindo vazamento acidental de identificadores pessoais no diff.
 
 ### Negativas
 - Os SVGs dos anéis de atividade e sparklines requerem cálculos manuais de raio e circunferência caso novos anéis métricos sejam adicionados no futuro.
