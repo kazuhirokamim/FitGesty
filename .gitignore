@@ -22,3 +22,7 @@ Thumbs.db
 
 # Tear runtime artifacts e reviews
 .tear/
+
+# Preview screenshots e scripts temporários
+.preview/*.png
+.preview/*.cjs

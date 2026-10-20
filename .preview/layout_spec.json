@@ -1,0 +1,27 @@
+{
+  "stage": 2,
+  "grid_type": "Asymmetric Bento Grid",
+  "container_max_width": "1280px",
+  "modules": [
+    {
+      "id": "hero_metric_rings",
+      "grid_span": "col-span-12 lg:col-span-8",
+      "role": "Anéis de Metas Apple Style"
+    },
+    {
+      "id": "kpi_active_students",
+      "grid_span": "col-span-6 lg:col-span-4",
+      "role": "Card de Alunos Ativos com Sparkline"
+    },
+    {
+      "id": "workout_checklist",
+      "grid_span": "col-span-12 lg:col-span-7",
+      "role": "Checklist de Exercícios Táteis"
+    },
+    {
+      "id": "gamification_xp",
+      "grid_span": "col-span-12 lg:col-span-5",
+      "role": "Level Badge & XP Bar Shimmer"
+    }
+  ]
+}

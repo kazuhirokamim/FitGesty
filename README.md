@@ -3,6 +3,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/Runtime-Node.js_v24+-339933?style=for-the-badge&logo=node.js&logoColor=white" alt="Node.js" />
   <img src="https://img.shields.io/badge/Architecture-Zero--Dependency-8B5CF6?style=for-the-badge" alt="Zero Dependencies" />
+  <img src="https://img.shields.io/badge/Design_Preset-Fitness_OLED_High--Energy-84cc16?style=for-the-badge" alt="Fitness OLED Preset" />
   <img src="https://img.shields.io/badge/Database-SQLite_WAL_Native-003B57?style=for-the-badge&logo=sqlite&logoColor=white" alt="SQLite Native" />
   <img src="https://img.shields.io/badge/Security-JWT_HMAC--SHA256-blue?style=for-the-badge" alt="JWT" />
   <img src="https://img.shields.io/badge/Tests-100%25_Pass_TDD-success?style=for-the-badge" alt="TDD 100%" />
@@ -10,19 +11,21 @@
   <img src="https://img.shields.io/badge/License-MIT-gray?style=for-the-badge" alt="MIT License" />
 </p>
 
-> **FitGesty** é uma plataforma corporativa para gestão operacional de academias e centros esportivos, desenvolvida a partir de primeiros princípios em **Node.js puro com zero dependências externas**. O sistema centraliza o controle de matrículas, agendamento de espaços coletivos com transações atômicas ACID, delegação de tarefas operacionais (Kanban) e comunicados internos, integrado a um Design System com suporte nativo a acessibilidade digital (Alto Contraste e Fonte Ampliada).
+> **FitGesty** é uma plataforma corporativa para gestão operacional e engajamento atlético de academias e centros esportivos, desenvolvida a partir de primeiros princípios em **Node.js puro com zero dependências externas**. O sistema centraliza o controle de matrículas, agendamento de espaços coletivos com transações atômicas ACID, delegação de tarefas operacionais, motor de captação de leads e um portal atlético de alta performance com anéis métricos estilo Apple Fitness e Bento Grid responsivo.
 
 ---
 
 ## 🎯 Destaques do Projeto
 
 * 🚀 **Zero Dependências Externas (Zero-Dependency):** Servidor HTTP nativo, roteador REST artesanal, autenticação JWT via `node:crypto` e banco de dados SQLite nativo via `node:sqlite`. Nenhum framework pesado, nenhum pacote de terceiro instalado via npm.
+* 🎨 **Preset Fitness OLED High-Energy & Zero AI Slop:** Interface de alto padrão inspirada em referências mundiais (Whoop, Strava e Apple Fitness), com paleta Deep Charcoal (`#09090b`), acentos Neon Lime (`#84cc16`), Ember Strain (`#f97316`) e Laser Cyan (`#06b6d4`), erradicando passivos estéticos datados.
+* ⭕ **Activity Metric Rings & Gamificação de Atleta:** Portal do aluno com anéis concêntricos vetoriais em SVG (Move/Calorias, Exercício e Hidratação), Level Shield ("⚡ Nível 14 • Atleta Pro"), XP Bar com *shimmer* dinâmico e checklist tátil de treinos diários com persistência local.
+* ⚡ **Dashboard Bento Grid com Command Palette (`Cmd+K`):** Painel administrativo modular assimétrico com Sparkline SVG vetorial de alunos ativos, status dot pulsante, heatmap semanal de ocupação por catraca e atalhos rápidos de teclado.
 * 🛡️ **Persistência Relacional ACID & Concorrência:** Armazenamento em **SQLite em modo WAL (`PRAGMA journal_mode = WAL`)** com isolamento transacional estrito (`BEGIN IMMEDIATE`) para reservas de salas e espaços, eliminando race conditions e double-spend de vagas.
 * 🔒 **Segurança Reforçada (OWASP Hardening):** Tokens JWT nativos (HMAC-SHA256) com tempo de expiração (`exp`), mitigação completa de Cross-Site Scripting (XSS) com sanitização de output (`escapeHtml`), e headers de proteção de sessão.
 * ♿ **Acessibilidade Universal (WCAG 2.1 AA):** Alternância instantânea para modo de Alto Contraste (preto/amarelo com taxa de contraste $\ge 7:1$), ampliação tipográfica dinâmica e marcação semântica assistiva com atributos ARIA.
-* 🧪 **Suíte de Testes Automatizados TDD (Node.js Test Runner):** 31 testes unitários e de integração cobrindo os 3 cenários obrigatórios (Happy Path, Edge Case, Error Path) com mais de 90% de cobertura de código.
+* 🧪 **Suíte de Testes Automatizados TDD (Node.js Test Runner):** 32 testes unitários e de integração cobrindo os 3 cenários obrigatórios (Happy Path, Edge Case, Error Path) com 100% de aprovação.
 * 💬 **Motor Conversacional de Leads (Padrão Sistema Pacto):** Widget dialógico nativo (< 15KB) com simulação de digitação em dois tempos, validação reflexiva de nome, máscara de WhatsApp e ingestão direta no banco SQLite WAL com rastreamento UTM completo.
-* 📊 **Painéis de Acesso Especializados:** Experiências sob medida para Administradores (métricas, pipeline de leads e cadastros), Funcionários (reservas de salas e tarefas) e Alunos (consulta de disponibilidade e murais).
 
 ---
 
@@ -31,10 +34,10 @@
 ```mermaid
 flowchart LR
     subgraph Client["Camada de Apresentação (Browser)"]
-        UI_A["admin.html (Painel Admin)"]
+        UI_A["admin.html (Bento Grid & Cmd+K)"]
         UI_F["funcionario.html (Operação)"]
-        UI_S["aluno.html (Portal Aluno)"]
-        A11Y["CSS Tokens (Dark / High-Contrast)"]
+        UI_S["aluno.html (Metric Rings & Gamificação)"]
+        TOKENS["design-tokens.css (Fitness OLED)"]
     end
 
     subgraph Core["Servidor Node.js Nativo (Zero-Dependency)"]
@@ -93,9 +96,9 @@ npm run sync
 
 | Perfil | Usuário | Senha | Painel de Destino | Principais Recursos |
 | :--- | :--- | :--- | :--- | :--- |
-| **Administrador** | `admin` | `x` | `admin.html` | Dashboard macro, cadastro de alunos, gestão de equipamentos e tarefas. |
+| **Administrador** | `admin` | `x` | `admin.html` | Bento Grid, Sparklines SVG, Heatmap de ocupação, Command Palette (`Cmd+K`), pipeline de leads e cadastros. |
 | **Funcionário** | `funcionario` | `x` | `funcionario.html` | Reserva de salas e espaços, atualização de status de tarefas e avisos. |
-| **Aluno** | `aluno` | `x` | `aluno.html` | Consulta em tempo real de equipamentos livres e mural de comunicados. |
+| **Aluno** | `aluno` | `x` | `aluno.html` | Activity Metric Rings (Apple Fitness style), Level Badge & XP Bar, checklist tátil e mural. |
 
 ---
 
@@ -124,20 +127,25 @@ DELETE /api/tasks/:id              # Exclusão de tarefa
 GET    /api/announcements          # Leitura de comunicados oficiais
 POST   /api/announcements          # Emissão de comunicado segmentado
 DELETE /api/announcements/:id      # Exclusão de comunicado
+POST   /api/leads/capturar         # Ingestão de leads do chatbot com UTMs
+GET    /api/leads                  # Listagem de leads qualificados (Admin)
 ```
 
 ---
 
-## 📚 Documentação Técnica e Registros Acadêmicos
+## 📚 Documentação Técnica e Registros Arquiteturais
 
-Este repositório foi submetido a uma auditoria forense completa e formalizado academicamente em conformidade com padrões da SBC / IEEE:
+Este repositório é governado sob a disciplina estrita do **Tear** e **Noesis**:
 
+* 🏛️ [ADR-008: Refatoração Frontend com Preset Fitness OLED e Bento Grid](docs/adr/ADR-008-refatoracao-frontend-fitness-oled-bento.md)
+* 📐 [PLAN-003: Refatoração Frontend Fitness OLED](docs/plans/PLAN-003-refatoracao-frontend-fitness-oled.md)
+* 🏛️ [ADR-007: Motor Conversacional de Leads com SQLite WAL](docs/adr/ADR-007-motor-conversacional-leads-sqlite.md)
+* 📐 [PLAN-002: Motor Conversacional de Leads](docs/plans/PLAN-002-motor-conversacional-leads.md)
+* 🏛️ [ADR-006: Migração para SQLite Nativo e Hardening](docs/adr/ADR-006-migracao-sqlite-e-hardening.md)
+* 📐 [PLAN-001: Segurança e SQLite](docs/plans/PLAN-001-seguranca-e-sqlite.md)
 * 📑 [Laudo Pericial Forense (Tear + Noesis + Hermes)](documentation/auditorias/LAUDO_PERICIAL_LEGADO.md)
 * 🎓 [Artigo Técnico-Científico (Padrão SBC / IEEE)](documentation/academico/ARTIGO_TECNICO_CIENTIFICO.md)
-* 🪐 [Dossiê Epistêmico 90/10 & ADRs Retroativos](documentation/academico/DOSSIE_EPISTEMICO_90_10.md)
-* 📐 [Plano de Implementação V1.5](docs/plans/PLAN-001-seguranca-e-sqlite.md)
-* 🏛️ [ADR-006: Migração para SQLite Nativo e Hardening](docs/adr/ADR-006-migracao-sqlite-e-hardening.md)
-* 💼 [Estudo de Caso para LinkedIn](documentation/showcase/POST_LINKEDIN.md)
+* 🪐 [Dossiê Epistêmico 90/10](documentation/academico/DOSSIE_EPISTEMICO_90_10.md)
 
 ---
 
@@ -151,4 +159,4 @@ Desenvolvido por **Kazuhiro Kamimura**
 
 ## 📄 Licença
 
-Este projeto está sob a licença [MIT](backend/package.json).
+Este projeto está sob a licença [MIT](package.json).

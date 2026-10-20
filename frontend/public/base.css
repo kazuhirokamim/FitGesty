@@ -1,19 +1,18 @@
 /* ==========================================================================
-   FitGesty — Sistema de Design Ultra Premium (Dark Mode Cyber-Purple)
+   FitGesty — Sistema de Design Ultra Premium (Fitness OLED High-Energy)
    Design Tokens, Resets, Tipografia, A11Y e Layout Base
    ========================================================================== */
 
-@import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500;600&display=swap');
-@import url('https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,400;0,700;1,900&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
 
 :root {
   /* Paleta Base */
   --bg:            #07090f;
-  --bg-gradient:   radial-gradient(ellipse 90% 60% at 70% 0%, #1a0a2e 0%, #07090f 60%);
+  --bg-gradient:   radial-gradient(ellipse 90% 60% at 70% 0%, #121218 0%, #07090f 60%);
   --panel:         #0e1117;
   --panel-hover:   #131926;
   --panel-glass:   rgba(14, 17, 23, 0.92);
-  --panel-border:  rgba(139, 92, 246, 0.18);
+  --panel-border:  rgba(255, 255, 255, 0.08);
 
   /* Tipografia */
   --text:          #f1f5f9;
@@ -21,8 +20,8 @@
   --muted:         #64748b;
 
   /* Cores de Destaque */
-  --primary:       #a78bfa;
-  --primary-dark:  #7c3aed;
+  --primary:       #84cc16;
+  --primary-dark:  #65a30d;
   --primary-glow:  rgba(139, 92, 246, 0.35);
   --accent:        #10b981;
   --accent-glow:   rgba(16, 185, 129, 0.3);
@@ -31,22 +30,22 @@
   --warning:       #f59e0b;
 
   /* Bordas & Sombras */
-  --border:        rgba(139, 92, 246, 0.2);
+  --border:        rgba(255, 255, 255, 0.08);
   --border-focus:  #a78bfa;
   --shadow:        0 8px 32px rgba(0, 0, 0, 0.55);
   --shadow-card:   0 4px 24px rgba(0, 0, 0, 0.4), 0 1px 4px rgba(0,0,0,0.3);
-  --glow-purple:   0 0 24px rgba(139, 92, 246, 0.3);
+  --glow-accent-lime:   0 0 24px rgba(132, 204, 22, 0.3);
   --glow-accent:   0 0 20px rgba(16, 185, 129, 0.25);
 
   /* Geometria */
   --radius:        12px;
   --radius-sm:     6px;
   --radius-pill:   999px;
-  --font:          'DM Sans', 'Segoe UI', system-ui, sans-serif;
-  --font-display:  'Syne', 'Segoe UI', system-ui, sans-serif;
+  --font:          'Inter', 'Segoe UI', system-ui, sans-serif;
+  --font-display:  'Space Grotesk', 'Segoe UI', system-ui, sans-serif;
 
   /* Compatibilidade com código anterior */
-  --primary-light: #c4b5fd;
+  --primary-light: #a3e635;
   --surface:       #0e1117;
   --text-muted:    #64748b;
 }
@@ -75,7 +74,7 @@ body.high-contrast {
   --text: #fff; --text-sub: #fff; --muted: #e0e0e0;
   --primary: #ffff00; --primary-dark: #fff; --accent: #00ff80;
   --danger: #ff4466; --border: #fff;
-  --panel-border: #fff; --shadow: none; --glow-purple: none;
+  --panel-border: #fff; --shadow: none; --glow-accent-lime: none;
 }
 body.large-font { font-size: 120%; }
 html:has(body.large-font) { font-size: 120%; }
@@ -246,7 +245,7 @@ header,
   background: rgba(167,139,250,0.12);
   border-color: var(--primary);
   color: var(--primary-light);
-  box-shadow: var(--glow-purple);
+  box-shadow: var(--glow-accent-lime);
 }
 
 /* ── NAVEGAÇÃO POR ABAS ─────────────────────────────────────────────────── */
@@ -366,7 +365,7 @@ article.card::before {
 .card:hover,
 article.card:hover {
   transform: translateY(-2px);
-  box-shadow: var(--shadow-card), var(--glow-purple);
+  box-shadow: var(--shadow-card), var(--glow-accent-lime);
 }
 
 .card h3,
@@ -438,7 +437,7 @@ textarea.form-control {
 .form-control:focus {
   outline: none;
   border-color: var(--border-focus) !important;
-  box-shadow: var(--glow-purple);
+  box-shadow: var(--glow-accent-lime);
   background: #0a0e1a !important;
 }
 

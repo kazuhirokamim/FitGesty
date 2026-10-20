@@ -1,5 +1,5 @@
 /* ==========================================================================
-   FitGesty — Sistema de Design Ultra Premium (Dark Mode Cyber-Purple)
+   FitGesty — Sistema de Design Ultra Premium (Fitness OLED High-Energy)
    Componentes, Formulários, Tabelas, Kanban, Modais e Responsividade
    ========================================================================== */
 
@@ -39,12 +39,12 @@
   white-space: nowrap;
 }
 .btn-primary {
-  background: linear-gradient(135deg, var(--primary-dark), #6d28d9) !important;
+  background: linear-gradient(135deg, #f97316, #ea580c) !important;
   color: #fff !important;
   border-color: transparent !important;
-  box-shadow: 0 3px 14px rgba(109,40,217,0.4);
+  box-shadow: 0 3px 14px rgba(249,115,22,0.35);
 }
-.btn-primary:hover { box-shadow: 0 5px 20px rgba(139,92,246,0.5); transform: translateY(-1px); }
+.btn-primary:hover { box-shadow: 0 5px 20px rgba(249,115,22,0.45); transform: translateY(-1px); }
 
 .btn-success {
   background: rgba(16,185,129,0.15) !important;
@@ -196,7 +196,7 @@ article.task-card {
 .item:hover,
 .task-card:hover {
   transform: translateY(-2px);
-  box-shadow: var(--shadow-card), var(--glow-purple);
+  box-shadow: var(--shadow-card), var(--glow-accent-lime);
 }
 
 .item h3,
@@ -349,7 +349,7 @@ span.badge {
   padding: 2.5rem;
   width: 100%;
   max-width: 420px;
-  box-shadow: 0 20px 60px rgba(0,0,0,0.7), var(--glow-purple);
+  box-shadow: 0 20px 60px rgba(0,0,0,0.7), var(--glow-accent-lime);
 }
 
 .login-header { text-align: center; margin-bottom: 2rem; }
@@ -372,7 +372,7 @@ span.badge {
 
 .login-header h2 .logo-gesty {
   font-weight: 900;
-  background: linear-gradient(135deg, #10b981 0%, #a78bfa 60%, #818cf8 100%);
+  background: linear-gradient(135deg, #84cc16 0%, #06b6d4 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
@@ -433,7 +433,7 @@ span.badge {
   position: absolute;
   top: 0; left: 0;
   width: 100%; height: 3px;
-  background: linear-gradient(90deg, var(--primary-dark), var(--primary-light));
+  background: linear-gradient(90deg, #84cc16, #06b6d4);
 }
 .metric-card .value {
   font-family: var(--font-display);
@@ -494,7 +494,7 @@ span.badge {
 #memberSearch:focus {
   outline: none;
   border-color: var(--border-focus) !important;
-  box-shadow: var(--glow-purple);
+  box-shadow: var(--glow-accent-lime);
 }
 #memberSearch::placeholder { color: var(--muted); }
 

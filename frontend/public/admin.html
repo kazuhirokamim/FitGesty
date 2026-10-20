@@ -3,204 +3,182 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>FitGesty - Dashboard Administrativo</title>
-  <link rel="stylesheet" href="styles.css">
-  <style>
-    /* ── METRIC CARDS CLICÁVEIS ── */
-    .metric-card {
-      cursor: pointer;
-      transition: all 0.25s ease;
-      user-select: none;
-      position: relative;
-    }
-    .metric-card:hover {
-      transform: translateY(-4px);
-      border-color: var(--primary) !important;
-      box-shadow: var(--glow-purple), var(--shadow-card) !important;
-    }
-    .metric-card.active {
-      border-color: var(--primary) !important;
-      box-shadow: 0 0 0 2px var(--primary), var(--glow-purple) !important;
-    }
-    .metric-card .hint {
-      font-size: 0.68rem;
-      color: var(--primary-light);
-      opacity: 0.7;
-      margin-top: 0.5rem;
-      letter-spacing: 0.04em;
-    }
-    .metric-card .arrow {
-      position: absolute;
-      bottom: 0.75rem; right: 1rem;
-      font-size: 0.8rem;
-      color: var(--primary);
-      opacity: 0;
-      transition: opacity 0.2s, transform 0.2s;
-      transform: translateY(-4px);
-    }
-    .metric-card:hover .arrow,
-    .metric-card.active .arrow {
-      opacity: 1;
-      transform: translateY(0);
-    }
-    .metric-card.active .arrow { transform: rotate(180deg) translateY(4px); }
-
-    /* ── SECTIONS COLAPSÁVEIS ── */
-    .admin-sections {
-      background: var(--panel) !important;
-      border: 1px solid var(--panel-border) !important;
-      border-radius: var(--radius) !important;
-      padding: 2rem !important;
-      margin-bottom: 1.5rem !important;
-      box-shadow: var(--shadow-card) !important;
-      overflow: hidden;
-      transition: max-height 0.4s cubic-bezier(0.4,0,0.2,1), opacity 0.3s, padding 0.3s;
-    }
-    .admin-sections.collapsed {
-      max-height: 0 !important;
-      padding-top: 0 !important;
-      padding-bottom: 0 !important;
-      opacity: 0;
-      pointer-events: none;
-      margin-bottom: 0 !important;
-    }
-    .admin-sections.expanded {
-      max-height: 3000px;
-      opacity: 1;
-    }
-
-    /* ── HIGHLIGHT ENTRADA ── */
-    .admin-sections.highlight-enter {
-      animation: sectionReveal 0.35s ease forwards;
-    }
-    @keyframes sectionReveal {
-      from { transform: translateY(-8px); opacity: 0; }
-      to   { transform: translateY(0);    opacity: 1; }
-    }
-
-    /* ── FORM STYLES ── */
-    .form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; }
-    .form-group { display: flex; flex-direction: column; gap: 0.4rem; }
-    .form-group label { font-size: 0.82rem; font-weight: 600; color: var(--text-sub); text-transform: uppercase; letter-spacing: 0.04em; }
-    .form-group + .form-group { margin-top: 0; }
-
-    /* ── RECURSOS: TABS INTERNAS ── */
-    .res-tabs { display: flex; gap: 0.5rem; margin-bottom: 1.5rem; flex-wrap: wrap; }
-    .res-tab {
-      padding: 0.5rem 1.2rem;
-      border-radius: var(--radius-pill);
-      border: 1px solid var(--panel-border);
-      background: rgba(255,255,255,0.03);
-      color: var(--muted);
-      font-size: 0.82rem; font-weight: 700;
-      cursor: pointer;
-      font-family: var(--font);
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
-      transition: all 0.2s;
-    }
-    .res-tab:hover { border-color: var(--primary); color: var(--primary-light); }
-    .res-tab.active {
-      background: rgba(139,92,246,0.15);
-      border-color: var(--primary);
-      color: var(--primary-light);
-      box-shadow: var(--glow-purple);
-    }
-    .res-panel { display: none; }
-    .res-panel.active { display: block; animation: sectionReveal 0.25s ease; }
-
-    /* ── SECTION HEADER COM ÍCONE ── */
-    .sec-head {
-      display: flex; align-items: center; gap: 0.75rem;
-      margin-bottom: 1.75rem; padding-bottom: 1rem;
-      border-bottom: 1px solid var(--border);
-    }
-    .sec-head h2 {
-      font-family: var(--font-display);
-      font-size: 1.3rem; font-weight: 700;
-      color: var(--text); flex: 1;
-    }
-    .sec-icon {
-      width: 36px; height: 36px;
-      background: rgba(139,92,246,0.15);
-      border: 1px solid var(--panel-border);
-      border-radius: 8px;
-      display: flex; align-items: center; justify-content: center;
-      font-size: 1rem;
-      flex-shrink: 0;
-    }
-    .badge-section-tag {
-      font-size: 0.65rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em;
-      background: rgba(167,139,250,0.1); color: var(--primary-light);
-      border: 1px solid rgba(167,139,250,0.25); border-radius: var(--radius-pill);
-      padding: 0.2rem 0.6rem;
-    }
-  </style>
+  <title>FitGesty - Dashboard Administrativo Bento</title>
+  <link rel="stylesheet" href="design-tokens.css">
+  <link rel="stylesheet" href="admin.css">
 </head>
 <body>
   <a class="skip-link" href="#conteudo-principal">Pular para o conteúdo principal</a>
 
-  <header>
+  <!-- TOPBAR -->
+  <header class="topbar">
     <div class="logo-fitgesty">
-  <h1><span>Fit</span>Gesty</h1>
-  <p><span>•</span> Área do administrador <span>•</span></p>
-</div>
-    <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
-      <span class="user-badge" style="background-color: rgba(139,92,246,0.2); border-color: var(--primary);">⚙ Administrador</span>
-      <button id="contrastButton" type="button" aria-pressed="false" title="Alternar alto contraste" style="background:transparent;border:1px solid var(--border);color:var(--text);padding:0.35rem 0.75rem;border-radius:6px;cursor:pointer;font-size:0.8rem;font-family:inherit;font-weight:600;">◐ Contraste</button>
-      <button id="fontButton" type="button" aria-pressed="false" title="Alternar fonte maior" style="background:transparent;border:1px solid var(--border);color:var(--text);padding:0.35rem 0.75rem;border-radius:6px;cursor:pointer;font-size:0.8rem;font-family:inherit;font-weight:600;">A+ Fonte</button>
-      <button class="btn-logout" onclick="logout()">Sair</button>
+      <h1><span>Fit</span>Gesty</h1>
+      <p>Dashboard de Operações Bento</p>
+    </div>
+    <div class="topbar-actions">
+      <button id="cmdKBtn" type="button" class="tactile-btn btn-outline-subtle cmdk-btn" title="Abrir Command Palette (Ctrl+K)">
+        <kbd>⌘K</kbd> Atalhos
+      </button>
+      <span class="obsidian-badge lime"><span class="pulse-dot"></span> Admin</span>
+      <button id="contrastButton" type="button" aria-pressed="false" class="tactile-btn btn-outline-subtle" title="Alternar alto contraste">◐ Contraste</button>
+      <button id="fontButton" type="button" aria-pressed="false" class="tactile-btn btn-outline-subtle" title="Alternar fonte maior">A+ Fonte</button>
+      <button class="tactile-btn btn-outline-subtle" onclick="logout()">Sair</button>
     </div>
   </header>
 
   <main id="conteudo-principal" tabindex="-1">
-    <!-- ── METRIC CARDS CLICÁVEIS ── -->
-    <section class="metrics-grid" aria-label="Indicadores macro do sistema">
-      <div class="metric-card" data-target="sec-members" onclick="toggleSection('sec-members', this)" title="Clique para gerenciar alunos">
-        <div id="metric-alunos" class="value">0</div>
-        <div class="label">Alunos Ativos</div>
-        <div class="hint">▸ Clique para gerenciar</div>
-        <span class="arrow">▾</span>
-      </div>
-      <div class="metric-card" data-target="sec-tasks" onclick="toggleSection('sec-tasks', this)" title="Clique para gerenciar tarefas">
-        <div id="metric-tasks" class="value">0</div>
-        <div class="label">Tarefas Pendentes</div>
-        <div class="hint">▸ Clique para delegar</div>
-        <span class="arrow">▾</span>
-      </div>
-      <div class="metric-card" data-target="sec-resources" onclick="toggleSection('sec-resources', this)" title="Clique para ver recursos">
-        <div id="metric-recursos" class="value">0</div>
-        <div class="label">Recursos Alocados</div>
-        <div class="hint">▸ Clique para inventariar</div>
-        <span class="arrow">▾</span>
-      </div>
-      <div class="metric-card" data-target="sec-members" onclick="toggleSection('sec-members', this)" title="Clique para ver alertas de acessibilidade">
-        <div id="metric-pcd" class="value">0</div>
-        <div class="label">Alertas de Acessibilidade</div>
-        <div class="hint">▸ Clique para visualizar</div>
-        <span class="arrow">▾</span>
-      </div>
-      <div class="metric-card" data-target="sec-leads" onclick="toggleSection('sec-leads', this)" title="Clique para ver leads de demonstração">
-        <div id="metric-leads" class="value">0</div>
-        <div class="label">Leads Qualificados</div>
-        <div class="hint">▸ Pipeline de Vendas</div>
-        <span class="arrow">▾</span>
-      </div>
+    <!-- BENTO GRID DE INDICADORES -->
+    <section class="bento-grid" aria-label="Indicadores macro do sistema">
+      <!-- 1. Alunos Ativos com Sparkline -->
+      <article class="glass-card bento-card col-hero" data-target="sec-members" onclick="toggleSection('sec-members', this)">
+        <div>
+          <div class="bento-card-header">
+            <span class="bento-card-title">Alunos Ativos</span>
+            <span class="obsidian-badge lime"><span class="pulse-dot"></span> +12% Mês</span>
+          </div>
+          <div id="metric-alunos" class="kpi-value">0</div>
+          <!-- Sparkline SVG -->
+          <svg class="sparkline-svg" viewBox="0 0 160 40" preserveAspectRatio="none">
+            <defs>
+              <linearGradient id="limeGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#84cc16" stop-opacity="0.4"/>
+                <stop offset="100%" stop-color="#84cc16" stop-opacity="0"/>
+              </linearGradient>
+            </defs>
+            <path d="M0,35 Q30,28 60,30 T110,15 T160,5 L160,40 L0,40 Z" fill="url(#limeGrad)"/>
+            <path d="M0,35 Q30,28 60,30 T110,15 T160,5" fill="none" stroke="#84cc16" stroke-width="2.5" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="bento-card-footer">
+          <span>▸ Clique para gerenciar matrículas</span>
+          <span>▾</span>
+        </div>
+      </article>
+
+      <!-- 2. Tarefas Pendentes -->
+      <article class="glass-card bento-card col-4" data-target="sec-tasks" onclick="toggleSection('sec-tasks', this)">
+        <div>
+          <div class="bento-card-header">
+            <span class="bento-card-title">Tarefas Pendentes</span>
+            <span class="obsidian-badge ember">Operação</span>
+          </div>
+          <div id="metric-tasks" class="kpi-value">0</div>
+          <p style="font-size:0.8rem;color:var(--text-secondary);margin-top:0.5rem">
+            Atividades em aberto designadas à equipe.
+          </p>
+        </div>
+        <div class="bento-card-footer">
+          <span>▸ Clique para delegar</span>
+          <span>▾</span>
+        </div>
+      </article>
+
+      <!-- 3. Recursos Alocados -->
+      <article class="glass-card bento-card col-4" data-target="sec-resources" onclick="toggleSection('sec-resources', this)">
+        <div>
+          <div class="bento-card-header">
+            <span class="bento-card-title">Recursos Alocados</span>
+            <span class="obsidian-badge cyan">Patrimônio</span>
+          </div>
+          <div id="metric-recursos" class="kpi-value">0</div>
+          <p style="font-size:0.8rem;color:var(--text-secondary);margin-top:0.5rem">
+            Equipamentos e salas em utilização ativa.
+          </p>
+        </div>
+        <div class="bento-card-footer">
+          <span>▸ Clique para inventariar</span>
+          <span>▾</span>
+        </div>
+      </article>
+
+      <!-- 4. Heatmap de Ocupação da Academia -->
+      <article class="glass-card bento-card col-heatmap" style="cursor:default;">
+        <div>
+          <div class="bento-card-header">
+            <div>
+              <span class="bento-card-title">Heatmap de Ocupação & Fluxo</span>
+              <p style="font-size:0.75rem;color:var(--text-muted);margin-top:2px;">Distribuição de carga por horário (Catraca em Tempo Real)</p>
+            </div>
+            <span class="obsidian-badge lime">Status: 64% Capacidade</span>
+          </div>
+          <div class="heatmap-grid">
+            <div class="heatmap-col-head"></div>
+            <div class="heatmap-col-head">06h</div>
+            <div class="heatmap-col-head">08h</div>
+            <div class="heatmap-col-head">10h</div>
+            <div class="heatmap-col-head">12h</div>
+            <div class="heatmap-col-head">14h</div>
+            <div class="heatmap-col-head">16h</div>
+            <div class="heatmap-col-head">18h</div>
+            <div class="heatmap-col-head">20h</div>
+            <div class="heatmap-col-head">22h</div>
+
+            <div class="heatmap-row-label">Seg</div>
+            <div class="heatmap-cell lvl-2"></div><div class="heatmap-cell lvl-3"></div><div class="heatmap-cell lvl-1"></div>
+            <div class="heatmap-cell lvl-2"></div><div class="heatmap-cell lvl-1"></div><div class="heatmap-cell lvl-2"></div>
+            <div class="heatmap-cell lvl-peak"></div><div class="heatmap-cell lvl-peak"></div><div class="heatmap-cell lvl-1"></div>
+
+            <div class="heatmap-row-label">Ter</div>
+            <div class="heatmap-cell lvl-1"></div><div class="heatmap-cell lvl-3"></div><div class="heatmap-cell lvl-1"></div>
+            <div class="heatmap-cell lvl-2"></div><div class="heatmap-cell lvl-1"></div><div class="heatmap-cell lvl-3"></div>
+            <div class="heatmap-cell lvl-peak"></div><div class="heatmap-cell lvl-3"></div><div class="heatmap-cell lvl-1"></div>
+
+            <div class="heatmap-row-label">Qua</div>
+            <div class="heatmap-cell lvl-2"></div><div class="heatmap-cell lvl-3"></div><div class="heatmap-cell lvl-2"></div>
+            <div class="heatmap-cell lvl-2"></div><div class="heatmap-cell lvl-1"></div><div class="heatmap-cell lvl-2"></div>
+            <div class="heatmap-cell lvl-peak"></div><div class="heatmap-cell lvl-peak"></div><div class="heatmap-cell lvl-1"></div>
+
+            <div class="heatmap-row-label">Qui</div>
+            <div class="heatmap-cell lvl-1"></div><div class="heatmap-cell lvl-2"></div><div class="heatmap-cell lvl-1"></div>
+            <div class="heatmap-cell lvl-2"></div><div class="heatmap-cell lvl-1"></div><div class="heatmap-cell lvl-2"></div>
+            <div class="heatmap-cell lvl-peak"></div><div class="heatmap-cell lvl-3"></div><div class="heatmap-cell lvl-1"></div>
+
+            <div class="heatmap-row-label">Sex</div>
+            <div class="heatmap-cell lvl-2"></div><div class="heatmap-cell lvl-3"></div><div class="heatmap-cell lvl-1"></div>
+            <div class="heatmap-cell lvl-3"></div><div class="heatmap-cell lvl-2"></div><div class="heatmap-cell lvl-3"></div>
+            <div class="heatmap-cell lvl-3"></div><div class="heatmap-cell lvl-2"></div><div class="heatmap-cell"></div>
+          </div>
+        </div>
+        <div class="bento-card-footer">
+          <span>🔥 Pico Previsto: 18:00 às 20:00 (Ocupação 88%)</span>
+          <span style="color:var(--accent-lime)">Normalizado</span>
+        </div>
+      </article>
+
+      <!-- 5. Leads Qualificados & PCD -->
+      <article class="glass-card bento-card col-lead-summary" data-target="sec-leads" onclick="toggleSection('sec-leads', this)">
+        <div>
+          <div class="bento-card-header">
+            <span class="bento-card-title">Pipeline de Leads</span>
+            <span class="obsidian-badge ember">Comercial</span>
+          </div>
+          <div id="metric-leads" class="kpi-value" style="color:var(--accent-ember);">0</div>
+          <div style="margin-top:0.75rem;padding-top:0.75rem;border-top:1px solid var(--border-subtle);display:flex;justify-content:space-between;align-items:center;">
+            <span style="font-size:0.78rem;color:var(--text-secondary);">Alertas de Acessibilidade (PCD):</span>
+            <strong id="metric-pcd" style="font-size:1rem;color:var(--accent-cyan);">0</strong>
+          </div>
+        </div>
+        <div class="bento-card-footer">
+          <span>▸ Clique para ver leads capturados</span>
+          <span>▾</span>
+        </div>
+      </article>
     </section>
 
-    <!-- ── SEÇÃO: ALUNOS ── -->
+    <!-- ── SEÇÃO COLAPSÁVEL: ALUNOS ── -->
     <section id="sec-members" class="admin-sections collapsed" aria-labelledby="head-members">
       <div class="sec-head">
-        <h2 id="head-members">Gerenciamento de Alunos</h2>
-        <span class="badge-section-tag">Matrículas</span>
+        <h2 id="head-members">Gerenciamento de Alunos & Matrículas</h2>
+        <span class="obsidian-badge lime">Matrículas</span>
       </div>
       <form id="formMember" style="margin-bottom: 2rem;">
-        <div class="form-row" style="margin-bottom:1rem;">
-          <div class="form-group"><label for="memName">Nome</label><input type="text" id="memName" class="form-control" required placeholder="Ex: João Silva"></div>
+        <div class="form-row">
+          <div class="form-group"><label for="memName">Nome Completo</label><input type="text" id="memName" class="form-control" required placeholder="Ex: João Silva"></div>
           <div class="form-group"><label for="memEmail">E-mail</label><input type="email" id="memEmail" class="form-control" required placeholder="joao@fit.com"></div>
-          <div class="form-group"><label for="memPhone">Telefone</label><input type="text" id="memPhone" class="form-control" placeholder="(67) 99999-9999"></div>
+          <div class="form-group"><label for="memPhone">Telefone / WhatsApp</label><input type="text" id="memPhone" class="form-control" placeholder="(67) 99999-9999"></div>
         </div>
-        <div class="form-row" style="margin-bottom:1rem;">
+        <div class="form-row">
           <div class="form-group">
             <label for="memPlan">Plano de Acesso</label>
             <select id="memPlan" class="form-control" required>
@@ -218,9 +196,9 @@
               <option value="Inativo">Inativo</option>
             </select>
           </div>
-          <div class="form-group"><label for="memAccess">Necessidades de Acessibilidade</label><input type="text" id="memAccess" class="form-control" placeholder="Ex: Cegueira, Cadeirante, Nenhuma"></div>
+          <div class="form-group"><label for="memAccess">Necessidades PCD / Acessibilidade</label><input type="text" id="memAccess" class="form-control" placeholder="Ex: Cegueira, Cadeirante, Nenhuma"></div>
         </div>
-        <button type="submit" class="btn btn-primary">💾 Salvar Aluno</button>
+        <button type="submit" class="tactile-btn btn-lime" style="padding:0.75rem 1.25rem;">💾 Salvar Aluno</button>
       </form>
       <div class="table-container">
         <table>
@@ -232,30 +210,30 @@
       </div>
     </section>
 
-    <!-- ── SEÇÃO: RECURSOS ── -->
+    <!-- ── SEÇÃO COLAPSÁVEL: RECURSOS ── -->
     <section id="sec-resources" class="admin-sections collapsed" aria-labelledby="head-resources">
       <div class="sec-head">
         <h2 id="head-resources">Inventário de Recursos e Reservas</h2>
-        <span class="badge-section-tag">Patrimônio</span>
+        <span class="obsidian-badge cyan">Patrimônio</span>
       </div>
       <form id="formResource" style="margin-bottom: 2rem;">
-        <div class="form-row" style="margin-bottom:1rem;">
-          <div class="form-group"><label for="resName">Nome do Recurso</label><input type="text" id="resName" class="form-control" required placeholder="Ex: Esteira 01 / Sala de Spinning"></div>
+        <div class="form-row">
+          <div class="form-group"><label for="resName">Nome do Recurso</label><input type="text" id="resName" class="form-control" required placeholder="Ex: Esteira 01 / Sala Spinning"></div>
           <div class="form-group">
-            <label for="resCategory">Tipo</label>
+            <label for="resCategory">Categoria</label>
             <select id="resCategory" class="form-control" required>
-              <option value="Equipamento"> Equipamento</option>
-              <option value="Espaço"> Espaço / Sala</option>
+              <option value="Equipamento">Equipamento</option>
+              <option value="Espaço">Espaço / Sala</option>
               <option value="Acessório">Acessório</option>
             </select>
           </div>
           <div class="form-group"><label for="resQty">Qtd Total</label><input type="number" id="resQty" class="form-control" min="1" required placeholder="Ex: 3"></div>
         </div>
-        <div class="form-row" style="margin-bottom:1rem;">
+        <div class="form-row">
           <div class="form-group"><label for="resAvail">Qtd Disponível</label><input type="number" id="resAvail" class="form-control" min="0" required placeholder="Ex: 2"></div>
           <div class="form-group"><label for="resLoc">Localização</label><input type="text" id="resLoc" class="form-control" required placeholder="Ex: 1º Piso / Sala Cardio"></div>
           <div class="form-group">
-            <label for="resCond">Estado</label>
+            <label for="resCond">Estado de Conservação</label>
             <select id="resCond" class="form-control">
               <option value="Disponível">Disponível</option>
               <option value="Reservado">Reservado</option>
@@ -264,11 +242,11 @@
           </div>
         </div>
         <div class="form-group" style="margin-bottom:1rem;"><label for="resNotes">Observações</label><input type="text" id="resNotes" class="form-control" placeholder="Ex: Revisão preventiva em 30 dias"></div>
-        <button type="submit" class="btn btn-primary"> Registrar Recurso</button>
+        <button type="submit" class="tactile-btn btn-lime" style="padding:0.75rem 1.25rem;">📦 Registrar Recurso</button>
       </form>
       <div class="res-tabs" role="tablist">
-        <button class="res-tab active" role="tab" aria-selected="true"  onclick="switchResTab('tab-equip', this)"> Equipamentos</button>
-        <button class="res-tab"        role="tab" aria-selected="false" onclick="switchResTab('tab-espacos', this)"> Salas e Espaços</button>
+        <button class="res-tab active" role="tab" aria-selected="true" onclick="switchResTab('tab-equip', this)">Equipamentos</button>
+        <button class="res-tab" role="tab" aria-selected="false" onclick="switchResTab('tab-espacos', this)">Salas e Espaços</button>
       </div>
       <div id="tab-equip" class="res-panel active">
         <div class="table-container">
@@ -284,7 +262,7 @@
         <div class="table-container">
           <table>
             <thead>
-              <tr><th>Sala / Espaço</th><th>Localização</th><th>Vagas Disponíveis</th><th>Estado</th><th>Ações</th></tr>
+              <tr><th>Sala / Espaço</th><th>Localização</th><th>Vagas Livres</th><th>Estado</th><th>Ações</th></tr>
             </thead>
             <tbody id="tableEspacos"></tbody>
           </table>
@@ -292,15 +270,15 @@
       </div>
     </section>
 
-    <!-- ── SEÇÃO: TAREFAS ── -->
+    <!-- ── SEÇÃO COLAPSÁVEL: TAREFAS ── -->
     <section id="sec-tasks" class="admin-sections collapsed" aria-labelledby="head-tasks">
       <div class="sec-head">
-        <h2 id="head-tasks">Delegação de Tarefas</h2>
-        <span class="badge-section-tag">Operação</span>
+        <h2 id="head-tasks">Delegação de Tarefas da Equipe</h2>
+        <span class="obsidian-badge ember">Operações</span>
       </div>
       <form id="formTask" style="margin-bottom: 2rem;">
-        <div class="form-row" style="margin-bottom:1rem;">
-          <div class="form-group"><label for="tskTitle">Título da Atividade</label><input type="text" id="tskTitle" class="form-control" required placeholder="Ex: Revisar equipamentos"></div>
+        <div class="form-row">
+          <div class="form-group"><label for="tskTitle">Título da Atividade</label><input type="text" id="tskTitle" class="form-control" required placeholder="Ex: Calibrar células de carga"></div>
           <div class="form-group"><label for="tskResp">Funcionário Responsável</label><input type="text" id="tskResp" class="form-control" required placeholder="Ex: Carlos"></div>
           <div class="form-group">
             <label for="tskPriority">Prioridade</label>
@@ -308,7 +286,7 @@
           </div>
           <div class="form-group"><label for="tskDate">Prazo Limite</label><input type="date" id="tskDate" class="form-control" required></div>
         </div>
-        <button type="submit" class="btn btn-primary"> Atribuir Tarefa</button>
+        <button type="submit" class="tactile-btn btn-lime" style="padding:0.75rem 1.25rem;">📌 Atribuir Tarefa</button>
       </form>
       <div class="table-container">
         <table>
@@ -320,22 +298,22 @@
       </div>
     </section>
 
-    <!-- ── SEÇÃO: COMUNICADOS ── -->
+    <!-- ── SEÇÃO COLAPSÁVEL: COMUNICADOS ── -->
     <section id="sec-ann" class="admin-sections collapsed" aria-labelledby="head-ann">
       <div class="sec-head">
         <h2 id="head-ann">Emissão de Comunicados Oficiais</h2>
-        <span class="badge-section-tag">Comunicação</span>
+        <span class="obsidian-badge lime">Mural Geral</span>
       </div>
       <form id="formAnn" style="margin-bottom: 2rem;">
-        <div class="form-row" style="margin-bottom:1rem;">
-          <div class="form-group" style="grid-column: span 2;"><label for="annTitle">Título do Aviso</label><input type="text" id="annTitle" class="form-control" required placeholder="Ex: Manutenção programada"></div>
+        <div class="form-row">
+          <div class="form-group" style="grid-column: span 2;"><label for="annTitle">Título do Aviso</label><input type="text" id="annTitle" class="form-control" required placeholder="Ex: Manutenção Programada dos Espaços"></div>
           <div class="form-group">
             <label for="annAudience">Público Alvo</label>
             <select id="annAudience" class="form-control"><option>Todos</option><option>Alunos</option><option>Colaboradores</option></select>
           </div>
         </div>
         <div class="form-group" style="margin-bottom:1rem;"><label for="annMsg">Mensagem Completa</label><textarea id="annMsg" class="form-control" rows="3" required placeholder="Descreva o comunicado..."></textarea></div>
-        <button type="submit" class="btn btn-primary"> Publicar no Mural</button>
+        <button type="submit" class="tactile-btn btn-lime" style="padding:0.75rem 1.25rem;">📢 Publicar no Mural</button>
       </form>
       <div class="table-container">
         <table>
@@ -347,278 +325,47 @@
       </div>
     </section>
 
-    <!-- ── SEÇÃO: LEADS QUALIFICADOS ── -->
+    <!-- ── SEÇÃO COLAPSÁVEL: LEADS ── -->
     <section id="sec-leads" class="admin-sections collapsed" aria-labelledby="head-leads">
       <div class="sec-head">
-        <h2 id="head-leads">Pipeline de Leads e Demonstrações</h2>
-        <span class="badge-section-tag">Conversão</span>
+        <h2 id="head-leads">Pipeline de Leads e Demonstrações Comerciais</h2>
+        <span class="obsidian-badge ember">Conversão</span>
       </div>
       <div class="table-container">
         <table>
           <thead>
-            <tr><th>Data/Hora</th><th>Nome</th><th>WhatsApp</th><th>Segmento / Tamanho</th><th>Status</th><th>Origem (UTM)</th></tr>
+            <tr><th>Data/Hora</th><th>Nome</th><th>WhatsApp</th><th>Segmento / Porte</th><th>Status</th><th>Origem (UTM)</th></tr>
           </thead>
           <tbody id="tableLeads"></tbody>
         </table>
       </div>
     </section>
 
-    <div style="margin-bottom: 1.5rem;">
-      <button class="btn btn-primary" style="width:100%; justify-content:center; background:rgba(139,92,246,0.1); border: 1px dashed var(--primary); color: var(--primary-light);"
-        onclick="toggleSection('sec-ann', null)">
-         Gerenciar Comunicados Oficiais
+    <!-- Botão de Ação Rápida para Comunicados -->
+    <div style="margin-top: 1rem; margin-bottom: 2rem;">
+      <button class="tactile-btn btn-outline-subtle" style="width:100%; padding:0.85rem; border-style:dashed;" onclick="toggleSection('sec-ann', null)">
+        📢 Gerenciar Comunicados Oficiais do Mural
       </button>
     </div>
   </main>
 
-  <script>
-    const userRole = localStorage.getItem('fit_role');
-    if (userRole !== 'admin') {
-      window.location.href = '/login.html';
-    }
+  <!-- ── COMMAND PALETTE MODAL (Cmd+K) ── -->
+  <div id="cmdKModal" class="cmdk-overlay" role="dialog" aria-modal="true" aria-label="Command Palette">
+    <div class="cmdk-box">
+      <input type="text" id="cmdkSearch" class="cmdk-input" placeholder="Buscar atalho ou seção (ex: alunos, tarefas, leads)...">
+      <ul id="cmdkList" class="cmdk-list">
+        <li class="cmdk-item" data-action="sec-members"><span>👥 Gerenciar Alunos</span> <kbd>A</kbd></li>
+        <li class="cmdk-item" data-action="sec-tasks"><span>📋 Delegar Tarefas</span> <kbd>T</kbd></li>
+        <li class="cmdk-item" data-action="sec-resources"><span>🏋️ Inventário de Recursos</span> <kbd>R</kbd></li>
+        <li class="cmdk-item" data-action="sec-ann"><span>📢 Publicar Comunicados</span> <kbd>C</kbd></li>
+        <li class="cmdk-item" data-action="sec-leads"><span>🎯 Pipeline de Leads</span> <kbd>L</kbd></li>
+        <li class="cmdk-item" data-action="toggle-contrast"><span>◐ Alternar Alto Contraste</span> <kbd>Ctrl+C</kbd></li>
+        <li class="cmdk-item" data-action="logout"><span>🚪 Sair do Sistema</span> <kbd>Esc</kbd></li>
+      </ul>
+    </div>
+  </div>
 
-    const escapeHtml = (val = '') =>
-      String(val).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-
-    function logout() {
-      localStorage.removeItem('fit_role');
-      localStorage.removeItem('fit_token');
-      window.location.href = '/login.html';
-    }
-
-    const openSections = new Set();
-
-    function toggleSection(id, card) {
-      const section = document.getElementById(id);
-      if (!section) return;
-      const isOpen = openSections.has(id);
-      if (isOpen) {
-        section.classList.remove('expanded', 'highlight-enter');
-        section.classList.add('collapsed');
-        openSections.delete(id);
-        document.querySelectorAll(`.metric-card[data-target="${id}"]`).forEach(c => c.classList.remove('active'));
-      } else {
-        section.classList.remove('collapsed');
-        section.classList.add('expanded');
-        openSections.add(id);
-        requestAnimationFrame(() => {
-          section.classList.add('highlight-enter');
-          setTimeout(() => section.classList.remove('highlight-enter'), 400);
-        });
-        document.querySelectorAll(`.metric-card[data-target="${id}"]`).forEach(c => c.classList.add('active'));
-        setTimeout(() => section.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
-      }
-    }
-
-    function switchResTab(tabId, btn) {
-      document.querySelectorAll('.res-panel').forEach(p => p.classList.remove('active'));
-      document.querySelectorAll('.res-tab').forEach(b => { b.classList.remove('active'); b.setAttribute('aria-selected', 'false'); });
-      document.getElementById(tabId).classList.add('active');
-      btn.classList.add('active');
-      btn.setAttribute('aria-selected', 'true');
-    }
-
-    async function req(url, method = 'GET', body = null) {
-      const token = localStorage.getItem('fit_token');
-      const config = {
-        method,
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { 'Authorization': `Bearer ${token}` } : {})
-        }
-      };
-      if (body) config.body = JSON.stringify(body);
-      const res = await fetch(url, config);
-      return res.ok ? res.json() : null;
-    }
-
-    async function deleteItem(collection, id) {
-      if (confirm('Tem certeza que deseja remover este item?')) {
-        await req(`/api/${collection}/${id}`, 'DELETE');
-        loadAll();
-      }
-    }
-
-    async function loadAll() {
-      try {
-        const [stats, members, resources, tasks, ann] = await Promise.all([
-          req('/api/dashboard'),
-          req('/api/members'),
-          req('/api/resources'),
-          req('/api/tasks'),
-          req('/api/announcements')
-        ]);
-
-        if (stats) {
-          document.getElementById('metric-alunos').textContent = stats.activeMembers;
-          document.getElementById('metric-tasks').textContent = stats.pendingTasks;
-          document.getElementById('metric-recursos').textContent = stats.resourcesInUse;
-          document.getElementById('metric-pcd').textContent = stats.accessibilityNotes;
-        }
-
-        if (members) {
-          const mBody = document.getElementById('tableMembers'); mBody.innerHTML = '';
-          if (members.length === 0) {
-            mBody.innerHTML = '<tr><td colspan="6" class="text-muted">Nenhum aluno cadastrado.</td></tr>';
-          } else {
-            members.forEach(m => {
-              const statusClass = m.status === 'Ativo' ? 'badge-success' : m.status === 'Inativo' ? 'badge-danger' : 'badge-warning';
-              mBody.innerHTML += `<tr>
-                <td><strong>${escapeHtml(m.name)}</strong><br><small style="color:var(--muted)">${escapeHtml(m.phone||'')}</small></td>
-                <td>${escapeHtml(m.email)}</td>
-                <td><span class="badge" style="background:rgba(139,92,246,0.15)!important;color:var(--primary-light)!important;border-color:var(--primary)!important;">${escapeHtml(m.plan)}</span></td>
-                <td style="font-size:0.85rem">${escapeHtml(m.accessibilityNeeds || 'Nenhuma')}</td>
-                <td><span class="badge ${statusClass}">${escapeHtml(m.status)}</span></td>
-                <td><button class="btn btn-danger" style="padding:4px 10px;min-height:32px" onclick="deleteItem('members','${m.id}')">Excluir</button></td>
-              </tr>`;
-            });
-          }
-        }
-
-        if (resources) {
-          const eqBody = document.getElementById('tableEquipamentos'); eqBody.innerHTML = '';
-          const spBody = document.getElementById('tableEspacos'); spBody.innerHTML = '';
-          const equipamentos = resources.filter(r => r.category === 'Equipamento' || r.category === 'Acessório');
-          const espacos = resources.filter(r => r.category === 'Espaço' || r.category === 'Ambiente');
-          if (equipamentos.length === 0) {
-            eqBody.innerHTML = '<tr><td colspan="5" class="text-muted">Nenhum equipamento cadastrado.</td></tr>';
-          } else {
-            equipamentos.forEach(r => {
-              const condClass = r.condition === 'Disponível' ? 'badge-success' : r.condition === 'Manutenção' ? 'badge-danger' : 'badge-warning';
-              eqBody.innerHTML += `<tr>
-                <td><strong>${escapeHtml(r.name)}</strong><br><small style="color:var(--muted)">${escapeHtml(r.category)}</small></td>
-                <td>${escapeHtml(r.location)}</td>
-                <td><strong>${r.available}</strong> de ${r.quantity}</td>
-                <td><span class="badge ${condClass}">${escapeHtml(r.condition)}</span></td>
-                <td><button class="btn btn-danger" style="padding:4px 10px;min-height:32px" onclick="deleteItem('resources','${r.id}')">Excluir</button></td>
-              </tr>`;
-            });
-          }
-          if (espacos.length === 0) {
-            spBody.innerHTML = '<tr><td colspan="5" class="text-muted">Nenhuma sala/espaço cadastrado.</td></tr>';
-          } else {
-            espacos.forEach(r => {
-              const condClass = r.condition === 'Disponível' ? 'badge-success' : r.condition === 'Manutenção' ? 'badge-danger' : 'badge-warning';
-              spBody.innerHTML += `<tr>
-                <td><strong>${escapeHtml(r.name)}</strong></td>
-                <td>${escapeHtml(r.location)}</td>
-                <td><strong>${r.available}</strong> livres (Total: ${r.quantity})</td>
-                <td><span class="badge ${condClass}">${escapeHtml(r.condition)}</span></td>
-                <td><button class="btn btn-danger" style="padding:4px 10px;min-height:32px" onclick="deleteItem('resources','${r.id}')">Excluir</button></td>
-              </tr>`;
-            });
-          }
-        }
-
-        if (tasks) {
-          const tBody = document.getElementById('tableTasks'); tBody.innerHTML = '';
-          if (tasks.length === 0) {
-            tBody.innerHTML = '<tr><td colspan="6" class="text-muted">Nenhuma tarefa cadastrada.</td></tr>';
-          } else {
-            tasks.forEach(t => {
-              const prioClass = t.priority === 'Alta' ? 'badge-danger' : t.priority === 'Média' ? 'badge-warning' : 'badge-success';
-              const statClass = t.status === 'Concluída' ? 'badge-success' : t.status === 'Em andamento' ? 'badge-warning' : 'badge-danger';
-              tBody.innerHTML += `<tr>
-                <td><strong>${escapeHtml(t.title)}</strong></td>
-                <td>${escapeHtml(t.responsible)}</td>
-                <td><span class="badge ${prioClass}">${escapeHtml(t.priority)}</span></td>
-                <td>${escapeHtml(t.dueDate)}</td>
-                <td><span class="badge ${statClass}">${escapeHtml(t.status)}</span></td>
-                <td><button class="btn btn-danger" style="padding:4px 10px;min-height:32px" onclick="deleteItem('tasks','${t.id}')">Excluir</button></td>
-              </tr>`;
-            });
-          }
-        }
-
-        if (ann) {
-          const aBody = document.getElementById('tableAnnouncements'); aBody.innerHTML = '';
-          if (ann.length === 0) {
-            aBody.innerHTML = '<tr><td colspan="4" class="text-muted">Nenhum comunicado publicado.</td></tr>';
-          } else {
-            ann.forEach(a => {
-              aBody.innerHTML += `<tr>
-                <td><strong>${escapeHtml(a.title)}</strong></td>
-                <td><span class="badge">${escapeHtml(a.audience)}</span></td>
-                <td style="font-size:0.85rem;color:var(--muted)">${escapeHtml(a.message.slice(0,60))}…</td>
-                <td><button class="btn btn-danger" style="padding:4px 10px;min-height:32px" onclick="deleteItem('announcements','${a.id}')">Excluir</button></td>
-              </tr>`;
-            });
-          }
-        }
-      } catch (err) {
-        console.error('Erro ao carregar dados:', err);
-      }
-    }
-
-    document.getElementById('formMember').onsubmit = async (e) => {
-      e.preventDefault();
-      const plan = document.getElementById('memPlan').value;
-      if (!plan) { alert('Selecione um plano para o aluno.'); return; }
-      await req('/api/members', 'POST', {
-        name: document.getElementById('memName').value,
-        email: document.getElementById('memEmail').value,
-        phone: document.getElementById('memPhone').value,
-        plan,
-        status: document.getElementById('memStatus').value,
-        accessibilityNeeds: document.getElementById('memAccess').value
-      });
-      e.target.reset(); loadAll();
-    };
-
-    document.getElementById('formResource').onsubmit = async (e) => {
-      e.preventDefault();
-      await req('/api/resources', 'POST', {
-        name: document.getElementById('resName').value,
-        category: document.getElementById('resCategory').value,
-        quantity: Number(document.getElementById('resQty').value),
-        available: Number(document.getElementById('resAvail').value),
-        location: document.getElementById('resLoc').value,
-        condition: document.getElementById('resCond').value,
-        notes: document.getElementById('resNotes').value
-      });
-      e.target.reset(); loadAll();
-    };
-
-    document.getElementById('formTask').onsubmit = async (e) => {
-      e.preventDefault();
-      await req('/api/tasks', 'POST', {
-        title: document.getElementById('tskTitle').value,
-        responsible: document.getElementById('tskResp').value,
-        priority: document.getElementById('tskPriority').value,
-        status: 'Pendente',
-        dueDate: document.getElementById('tskDate').value
-      });
-      e.target.reset(); loadAll();
-    };
-
-    document.getElementById('formAnn').onsubmit = async (e) => {
-      e.preventDefault();
-      await req('/api/announcements', 'POST', {
-        title: document.getElementById('annTitle').value,
-        audience: document.getElementById('annAudience').value,
-        message: document.getElementById('annMsg').value
-      });
-      e.target.reset(); loadAll();
-    };
-
-    // ── Acessibilidade ──
-    const contrastBtn = document.querySelector('#contrastButton');
-    if (contrastBtn) {
-      contrastBtn.addEventListener('click', () => {
-        document.body.classList.toggle('high-contrast');
-        contrastBtn.setAttribute('aria-pressed', document.body.classList.contains('high-contrast'));
-      });
-    }
-    const fontBtn = document.querySelector('#fontButton');
-    if (fontBtn) {
-      fontBtn.addEventListener('click', () => {
-        document.body.classList.toggle('large-font');
-        fontBtn.setAttribute('aria-pressed', document.body.classList.contains('large-font'));
-      });
-    }
-
-    window.onload = loadAll;
-  </script>
+  <script src="admin.js"></script>
   <script src="admin-leads.js"></script>
 </body>
 </html>

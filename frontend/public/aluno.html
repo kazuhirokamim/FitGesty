@@ -3,137 +3,195 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>FitGesty - Área do Aluno</title>
-  <link rel="stylesheet" href="styles.css">
-  <style>
-    .sub-title-table { margin: 1.5rem 0 0.5rem 0; color: var(--primary-light); font-size: 1.2rem; font-weight: 600; }
-  </style>
+  <title>FitGesty - Painel Esportivo do Aluno</title>
+  <link rel="stylesheet" href="design-tokens.css">
+  <link rel="stylesheet" href="aluno.css">
 </head>
 <body>
   <a class="skip-link" href="#conteudo-principal">Pular para o conteúdo principal</a>
 
-  <header>
+  <!-- TOPBAR -->
+  <header class="topbar">
     <div class="logo-fitgesty">
-  <h1><span>Fit</span>Gesty</h1>
-  <p><span>•</span> Área do Aluno <span>•</span></p>
-</div>
-    <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
-      <span class="user-badge">Acesso: Aluno</span>
-      <button id="contrastButton" type="button" aria-pressed="false" title="Alternar alto contraste" style="background:transparent;border:1px solid var(--border);color:var(--text);padding:0.35rem 0.75rem;border-radius:6px;cursor:pointer;font-size:0.8rem;font-family:inherit;font-weight:600;">◐ Contraste</button>
-      <button id="fontButton" type="button" aria-pressed="false" title="Alternar fonte maior" style="background:transparent;border:1px solid var(--border);color:var(--text);padding:0.35rem 0.75rem;border-radius:6px;cursor:pointer;font-size:0.8rem;font-family:inherit;font-weight:600;">A+ Fonte</button>
-      <button class="btn-logout" onclick="logout()">Sair</button>
+      <h1><span>Fit</span>Gesty</h1>
+      <p>Área de Performance & Saúde</p>
+    </div>
+    <div class="topbar-actions">
+      <span class="obsidian-badge lime"><span class="pulse-dot"></span> Aluno VIP</span>
+      <button id="contrastButton" type="button" aria-pressed="false" class="tactile-btn btn-outline-subtle" title="Alternar alto contraste">◐ Contraste</button>
+      <button id="fontButton" type="button" aria-pressed="false" class="tactile-btn btn-outline-subtle" title="Alternar fonte maior">A+ Fonte</button>
+      <button class="tactile-btn btn-outline-subtle" onclick="logout()">Sair</button>
     </div>
   </header>
 
   <main id="conteudo-principal" tabindex="-1">
-    <section aria-labelledby="title-mural">
-      <h2 id="title-mural" class="section-title">Mural de Comunicados Importantes</h2>
-      <div id="muralContainer" class="grid-announcements"></div>
-    </section>
+    <!-- BENTO ATHLETIC GRID -->
+    <section class="athletic-grid" aria-label="Painel de Atividade e Metas">
+      
+      <!-- 1. ANÉIS DE ATIVIDADE (Apple Fitness Style) -->
+      <article class="glass-card athletic-card col-rings">
+        <div class="card-head">
+          <h2><span>⭕</span> Metas de Atividade Diária</h2>
+          <span class="obsidian-badge ember">Hoje</span>
+        </div>
+        <div class="rings-container">
+          <div class="rings-svg-wrap">
+            <svg class="rings-svg" viewBox="0 0 180 180">
+              <!-- Ring 1: Movimento / Calorias (r=72, circ=452.4) -->
+              <circle class="ring-bg" cx="90" cy="90" r="72" stroke-width="12"/>
+              <circle id="ringMove" class="ring-progress" cx="90" cy="90" r="72" stroke-width="12"
+                      stroke="var(--accent-ember)" stroke-dasharray="452.4" stroke-dashoffset="45.2"/>
 
-    <section aria-labelledby="title-recursos">
-      <h2 id="title-recursos" class="section-title">Consulta de Disponibilidade em Tempo Real</h2>
+              <!-- Ring 2: Exercício / Minutos (r=56, circ=351.8) -->
+              <circle class="ring-bg" cx="90" cy="90" r="56" stroke-width="12"/>
+              <circle id="ringExercise" class="ring-progress" cx="90" cy="90" r="56" stroke-width="12"
+                      stroke="var(--accent-lime)" stroke-dasharray="351.8" stroke-dashoffset="0"/>
 
-      <h3 class="sub-title-table"> Equipamentos de Musculação / Cardio</h3>
-      <div class="table-container">
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">Equipamento</th>
-              <th scope="col">Localização</th>
-              <th scope="col">Status de Uso</th>
-              <th scope="col">Unidades Livres Agora</th>
-            </tr>
-          </thead>
-          <tbody id="tableEquipmentsBody"></tbody>
-        </table>
-      </div>
+              <!-- Ring 3: Hidratação / Frequência (r=40, circ=251.3) -->
+              <circle class="ring-bg" cx="90" cy="90" r="40" stroke-width="12"/>
+              <circle id="ringStand" class="ring-progress" cx="90" cy="90" r="40" stroke-width="12"
+                      stroke="var(--accent-cyan)" stroke-dasharray="251.3" stroke-dashoffset="42.7"/>
+            </svg>
+            <div class="ring-center-stat">
+              <strong id="overallStat">98%</strong>
+              <span>Concluído</span>
+            </div>
+          </div>
 
-      <h3 class="sub-title-table"> Salas e Espaços Coletivos</h3>
-      <div class="table-container">
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">Sala / Estúdio</th>
-              <th scope="col">Localização</th>
-              <th scope="col">Status Geral</th>
-              <th scope="col">Vagas Disponíveis</th>
-            </tr>
-          </thead>
-          <tbody id="tableSpacesBody"></tbody>
-        </table>
-      </div>
+          <div class="metrics-pills">
+            <div class="metric-pill-item">
+              <div class="pill-label">
+                <span class="pill-dot" style="background:var(--accent-ember);"></span>
+                <span>Movimento</span>
+              </div>
+              <span id="valMove" class="pill-val">540 / 600 kcal</span>
+            </div>
+
+            <div class="metric-pill-item">
+              <div class="pill-label">
+                <span class="pill-dot" style="background:var(--accent-lime);"></span>
+                <span>Exercício</span>
+              </div>
+              <span id="valExercise" class="pill-val">38 / 30 min</span>
+            </div>
+
+            <div class="metric-pill-item">
+              <div class="pill-label">
+                <span class="pill-dot" style="background:var(--accent-cyan);"></span>
+                <span>Hidratação</span>
+              </div>
+              <span id="valStand" class="pill-val">2.5 / 3.0 L</span>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <!-- 2. LEVEL BADGE & XP BAR GAMIFICADO (byte.burger style) -->
+      <article class="glass-card athletic-card col-xp">
+        <div class="card-head">
+          <h2><span>⚡</span> Progressão do Atleta</h2>
+          <span class="obsidian-badge lime">Temporada 2</span>
+        </div>
+        
+        <div class="xp-level-badge">
+          <div class="level-shield">
+            <span>NV</span>
+            <strong>14</strong>
+          </div>
+          <div class="level-meta">
+            <h3>Atleta Pro (Tier Ouro)</h3>
+            <p>Faltam <strong id="xpRemaining" style="color:var(--accent-lime)">550 XP</strong> para o Nível 15</p>
+          </div>
+        </div>
+
+        <div class="xp-bar-container">
+          <div class="xp-bar-labels">
+            <span>Progresso da Temporada</span>
+            <span id="xpValue">2.450 / 3.000 XP</span>
+          </div>
+          <div class="xp-track">
+            <div id="xpFill" class="xp-fill"></div>
+          </div>
+        </div>
+
+        <div class="streak-box">
+          <span>🔥 18 Dias Consecutivos</span>
+          <span style="font-size:0.75rem;color:var(--text-secondary);">Recorde pessoal!</span>
+        </div>
+      </article>
+
+      <!-- 3. TREINOS DO DIA COM CHECKBOXES TÁTEIS -->
+      <article class="glass-card athletic-card col-workout">
+        <div class="card-head">
+          <div>
+            <h2><span>🏋️</span> Treino de Hoje • Hipertrofia A</h2>
+            <p id="workoutProgressLabel" style="font-size:0.75rem;color:var(--text-secondary);margin-top:2px;">
+              2 de 5 concluídos (40%)
+            </p>
+          </div>
+          <span class="obsidian-badge lime">Foco: Superiores</span>
+        </div>
+        <div id="workoutList" class="workout-list">
+          <!-- Renderizado via aluno.js com feedback tátil e persistência -->
+        </div>
+      </article>
+
+      <!-- 4. MURAL DE COMUNICADOS IMPORTANTES -->
+      <article class="glass-card athletic-card col-mural">
+        <div class="card-head">
+          <h2><span>📢</span> Mural de Comunicados</h2>
+          <span class="obsidian-badge">Avisos Oficiais</span>
+        </div>
+        <div id="muralContainer" class="mural-grid">
+          <!-- Renderizado via API /api/announcements -->
+        </div>
+      </article>
+
+      <!-- 5. CONSULTA DE DISPONIBILIDADE EM TEMPO REAL -->
+      <section class="glass-card athletic-card col-resources" aria-labelledby="head-resources-aluno">
+        <div class="card-head">
+          <h2 id="head-resources-aluno"><span>⏱️</span> Disponibilidade em Tempo Real na Academia</h2>
+          <span class="obsidian-badge cyan">Sensores de Ocupação</span>
+        </div>
+
+        <h3 style="font-size:0.95rem;font-weight:600;color:var(--accent-lime);margin-top:0.5rem;display:flex;align-items:center;gap:6px;">
+          <span>🏃</span> Equipamentos de Cardio & Musculação
+        </h3>
+        <div class="table-container">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Equipamento</th>
+                <th scope="col">Localização</th>
+                <th scope="col">Condição</th>
+                <th scope="col">Unidades Livres Agora</th>
+              </tr>
+            </thead>
+            <tbody id="tableEquipmentsBody"></tbody>
+          </table>
+        </div>
+
+        <h3 style="font-size:0.95rem;font-weight:600;color:var(--accent-cyan);margin-top:1.5rem;display:flex;align-items:center;gap:6px;">
+          <span>🧘</span> Salas e Espaços Coletivos
+        </h3>
+        <div class="table-container">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Sala / Estúdio</th>
+                <th scope="col">Localização</th>
+                <th scope="col">Condição</th>
+                <th scope="col">Vagas Disponíveis</th>
+              </tr>
+            </thead>
+            <tbody id="tableSpacesBody"></tbody>
+          </table>
+        </div>
+      </section>
+
     </section>
   </main>
 
-  <script>
-    const userRole = localStorage.getItem('fit_role');
-    if (userRole !== 'aluno') {
-      window.location.href = '/login.html';
-    }
-
-    const escapeHtml = (val = '') =>
-      String(val).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-
-    function logout() {
-      localStorage.removeItem('fit_role');
-      localStorage.removeItem('fit_token');
-      window.location.href = '/login.html';
-    }
-
-    async function loadData() {
-      try {
-        const resAnn = await fetch('/api/announcements');
-        const announcements = await resAnn.json();
-        const mural = document.getElementById('muralContainer'); mural.innerHTML = '';
-        announcements.forEach(ann => {
-          if (ann.audience === 'Todos' || ann.audience === 'Alunos') {
-            mural.innerHTML += `<article class="card-announcement">
-              <h3>${escapeHtml(ann.title)}</h3>
-              <p>${escapeHtml(ann.message)}</p>
-            </article>`;
-          }
-        });
-
-        const resRec = await fetch('/api/resources');
-        const resources = await resRec.json();
-        const eqBody = document.getElementById('tableEquipmentsBody'); eqBody.innerHTML = '';
-        const spBody = document.getElementById('tableSpacesBody'); spBody.innerHTML = '';
-
-        resources.forEach(rec => {
-          const badgeClass = rec.available === 0 ? 'badge-danger' : 'badge-success';
-          const row = `<tr>
-            <td><strong>${escapeHtml(rec.name)}</strong></td>
-            <td>${escapeHtml(rec.location)}</td>
-            <td><span class="badge ${badgeClass}">${escapeHtml(rec.condition)}</span></td>
-            <td><strong>${rec.available}</strong> disponíveis (de ${rec.quantity})</td>
-          </tr>`;
-          if (rec.category === 'Equipamento') {
-            eqBody.innerHTML += row;
-          } else {
-            spBody.innerHTML += row;
-          }
-        });
-      } catch (err) { console.error(err); }
-    }
-
-    window.onload = loadData;
-
-    // ── Acessibilidade ──
-    const contrastBtn = document.querySelector('#contrastButton');
-    if (contrastBtn) {
-      contrastBtn.addEventListener('click', () => {
-        document.body.classList.toggle('high-contrast');
-        contrastBtn.setAttribute('aria-pressed', document.body.classList.contains('high-contrast'));
-      });
-    }
-    const fontBtn = document.querySelector('#fontButton');
-    if (fontBtn) {
-      fontBtn.addEventListener('click', () => {
-        document.body.classList.toggle('large-font');
-        fontBtn.setAttribute('aria-pressed', document.body.classList.contains('large-font'));
-      });
-    }
-  </script>
+  <script src="aluno.js"></script>
 </body>
 </html>
