@@ -77,7 +77,7 @@ cd FitGesty
 npm test && npm run seed:local && npm run dev:local
 ```
 
-Open `http://localhost:3000` (see [`docs/DEPLOY-RENDER.md`](docs/DEPLOY-RENDER.md) for Supabase PostgreSQL & Render deployment).
+Open `http://localhost:3000`. In `NODE_ENV=production` the server refuses `FITGESTY_LOCAL_DB=1`, and `ALLOW_DEMO_LOGIN=1` only works together with `ALLOW_DEMO_LOGIN_IN_PRODUCTION=1`. (See [`docs/DEPLOY-RENDER.md`](docs/DEPLOY-RENDER.md) for Supabase PostgreSQL & Render deployment).
 
 ---
 

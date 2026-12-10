@@ -22,8 +22,10 @@ const {
 // Modo demonstração por API (/api/login com demoRole) emitia token isDemo sem credencial alguma.
 // Desligado por padrão; só existe com ALLOW_DEMO_LOGIN=1 (ambiente de demonstração controlado).
 // O frontend não usa mais esse atalho (os botões da LP agora agendam uma demonstração).
-function demoLoginEnabled() {
-  return process.env.ALLOW_DEMO_LOGIN === '1';
+// Em NODE_ENV=production exige ainda o opt-in explícito ALLOW_DEMO_LOGIN_IN_PRODUCTION=1 (falha fechado).
+function demoLoginEnabled(env = process.env) {
+  if (env.ALLOW_DEMO_LOGIN !== '1') return false;
+  return env.NODE_ENV !== 'production' || env.ALLOW_DEMO_LOGIN_IN_PRODUCTION === '1';
 }
 
 // Hash fixo (gerado uma vez) usado só para equalizar o tempo de login de e-mails inexistentes.

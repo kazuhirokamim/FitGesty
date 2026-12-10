@@ -67,7 +67,7 @@ Confira também: `select email from users where role = 'superadmin';`. Se aparec
 | `SUPER_ADMIN_EMAIL` / `SUPER_ADMIN_PASSWORD` | credencial real do Luccas | Cria o superadmin se ele ainda não existir. **Não existe mais superadmin padrão:** sem essas duas variáveis, o servidor sobe sem superadmin. |
 | `PRIVACY_CONTACT_EMAIL` | endereço de privacidade (ex.: `mestre@fitgesty.com`) | Endereço mostrado ao titular, em texto, depois que ele envia o pedido em `/privacidade.html` (ADR-017). Vazio ou inválido: a página mostra uma mensagem genérica, sem e-mail. |
 | `SUPABASE_URL` / `SUPABASE_KEY` | já existem | Sem mudança. |
-| `FITGESTY_LOCAL_DB`, `ALLOW_DEMO_LOGIN` | **não definir** | São só para desenvolvimento local. |
+| `FITGESTY_LOCAL_DB`, `ALLOW_DEMO_LOGIN` | **não definir** | São só para desenvolvimento local. Com `NODE_ENV=production` o servidor **recusa subir** com `FITGESTY_LOCAL_DB=1`; `ALLOW_DEMO_LOGIN=1` só vale junto com `ALLOW_DEMO_LOGIN_IN_PRODUCTION=1` (opt-in explícito, só se a demonstração pública usar o login de demonstração). |
 | `ALLOWED_ORIGINS` | só se outro domínio chamar a API | Antes o CORS era `*`; agora só a mesma origem é aceita. |
 | `WEBAUTHN_RP_ID` | domínio do app (ex.: `fitgesty.onrender.com`) | **Obrigatória em produção para biometria:** sem ela e sem `WEBAUTHN_ORIGIN`, o servidor sobe normalmente mas as rotas `/api/webauthn/*` respondem `503`. |
 | `WEBAUTHN_ORIGIN` | origem HTTPS do app (ex.: `https://fitgesty.onrender.com`; aceita lista separada por vírgula) | Origem esperada na verificação criptográfica do WebAuthn (nunca derivada de `Host`). |

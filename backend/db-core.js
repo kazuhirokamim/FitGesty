@@ -10,7 +10,15 @@ const SUPABASE_URL = (process.env.SUPABASE_URL || '').replace(/\/$/, '');
 const SUPABASE_KEY = process.env.SUPABASE_KEY || '';
 
 // Modo desenvolvimento sem Supabase: emula a API REST em backend/db.json (ver local-db.js).
-const LOCAL_DB = process.env.FITGESTY_LOCAL_DB === '1';
+// Falha fechado: o banco local (db.json, sem as garantias do Supabase) nunca sobe com NODE_ENV=production.
+function resolveLocalDb(env = process.env) {
+  if (env.FITGESTY_LOCAL_DB !== '1') return false;
+  if (env.NODE_ENV === 'production') {
+    throw new Error('[SEGURANÇA] FITGESTY_LOCAL_DB=1 não é permitido em NODE_ENV=production. Remova a variável e reinicie o servidor.');
+  }
+  return true;
+}
+const LOCAL_DB = resolveLocalDb();
 const localFetch = LOCAL_DB ? require('./local-db').localFetch : null;
 
 // Senha mínima única (aluno, admin e superadmin).
@@ -205,6 +213,7 @@ module.exports = {
   SUPABASE_URL,
   SUPABASE_KEY,
   LOCAL_DB,
+  resolveLocalDb,
   TZ_APP,
   JANELA_PRESENCA_MS,
   SENHA_MIN,
