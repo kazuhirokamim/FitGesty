@@ -7,6 +7,7 @@
 */
 
 const db = require('../db');
+const { fichasValidas } = require('../db-treinos');
 const { STATUS, send, parseBody } = require('../http-utils');
 
 async function handle({ req, res, pathname, method, session, isDemo }) {
@@ -173,7 +174,7 @@ async function handle({ req, res, pathname, method, session, isDemo }) {
         return done(STATUS.OK, (await db.getFichasAluno(member.id)) || { fichas: null });
       }
       const payload = await parseBody(req);
-      if (!payload || typeof payload.fichas !== 'object') {
+      if (!payload || !fichasValidas(payload.fichas)) {
         return done(STATUS.BAD_REQUEST, { error: 'Fichas inválidas.' });
       }
       return done(STATUS.OK, await db.salvarFichasAluno({

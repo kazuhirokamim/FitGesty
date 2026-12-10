@@ -247,6 +247,21 @@ function sanearFichas(dados) {
   return out;
 }
 
+const ehObjetoSimples = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+
+// true só para { A?: {exercicios?: [{...}]}, ... }: objeto simples; cada letra presente é objeto (ou vazia);
+// exercicios, quando vem, é array de objetos. Qualquer outra coisa é entrada malformada (a rota responde 400).
+function fichasValidas(fichas) {
+  if (!ehObjetoSimples(fichas)) return false;
+  return LETRAS_FICHA.every((letra) => {
+    const f = fichas[letra];
+    if (f === undefined || f === null) return true;
+    if (!ehObjetoSimples(f)) return false;
+    if (f.exercicios === undefined || f.exercicios === null) return true;
+    return Array.isArray(f.exercicios) && f.exercicios.every(ehObjetoSimples);
+  });
+}
+
 async function getFichasAluno(alunoId) {
   const row = await sbFetch('fichas_treino', {
     query: `aluno_id=eq.${encodeURIComponent(alunoId)}&limit=1`,
@@ -289,5 +304,6 @@ module.exports = {
   getTreinosAcademia,
   getResumoAluno,
   getFichasAluno,
-  salvarFichasAluno
+  salvarFichasAluno,
+  fichasValidas
 };
