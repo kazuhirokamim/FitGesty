@@ -89,5 +89,5 @@ Planned next milestone in this repository: merging FitGesty's multi-tenant produ
 
 ## Team Credits (UCDB — Systems Analysis & Development, 2026)
 
-Developed collaboratively by **Philip Kazuhiro Kamimura**, **Kauê Almeida**, and **Luccas Eduardo**.  
-[Live App](https://fitgesty-2.onrender.com/) · [Portfolio](https://portfoliokazuhiro.netlify.app/) · [LinkedIn](https://www.linkedin.com/in/philip-kazuhiro-k-023225333/)
+Developed collaboratively by **Philip Kazuhiro Kamimura** and **Luccas Eduardo**. Original team repository: [luccas-eduardo/Fitgesty_2](https://github.com/luccas-eduardo/Fitgesty_2).  
+[Live App](https://fitgesty-2.onrender.com/) · [Portfolio](https://portfoliokazuhiro.netlify.app/) · [LinkedIn](https://www.linkedin.com/in/philip-kazuhiro/)
