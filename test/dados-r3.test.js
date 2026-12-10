@@ -262,7 +262,7 @@ test('D1-POST 23505: erro de unicidade do banco (23505) retorna 409 com mensagem
   try {
     const r = await call('POST', '/api/members', { token: tokenA, body: { name: 'Race', email: 'race-23505@teste.com', password: 'senha1234' } });
     assert.equal(r.status, 409);
-    assert.equal(r.body.error, db.MSG_EMAIL_INDISPONIVEL);
+    assert.equal(r.body.error, dbCore.MSG_EMAIL_INDISPONIVEL);
   } finally {
     db.insertMemberWithLogin = origInsert;
   }

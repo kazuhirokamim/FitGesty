@@ -162,6 +162,9 @@ async function orFallback(promise, fallback) {
 
 const erroValidacao = (msg) => Object.assign(new Error(msg), { validation: true });
 
+// Mesma mensagem para conflito na própria academia ou em outra: não revela onde o e-mail existe.
+const MSG_EMAIL_INDISPONIVEL = 'Este e-mail não pode ser usado. Escolha outro.';
+
 function tabelaAusente(nome) {
   return Object.assign(
     new Error(`Tabela ${nome} ainda não criada no Supabase. Rode a migração SQL correspondente.`),
@@ -218,6 +221,7 @@ module.exports = {
   colAusente,
   orFallback,
   erroValidacao,
+  MSG_EMAIL_INDISPONIVEL,
   tabelaAusente,
   diaLocal
 };

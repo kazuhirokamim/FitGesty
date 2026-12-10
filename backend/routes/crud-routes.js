@@ -23,7 +23,7 @@ const limiteTrocaEmail = createRateLimiter({ max: TROCAS_EMAIL_MAX, windowMs: TR
 const limiteCadastroEmail = createRateLimiter({ max: CADASTROS_EMAIL_MAX, windowMs: TROCAS_EMAIL_JANELA_MS });
 const resetLimiteTrocaEmail = () => { limiteTrocaEmail.reset(); limiteCadastroEmail.reset(); };
 
-const { MSG_EMAIL_INDISPONIVEL } = db;
+const { MSG_EMAIL_INDISPONIVEL } = require('../db-core');
 const MSG_LIMITE_TROCA_EMAIL = 'Muitas trocas de e-mail em pouco tempo. Tente novamente mais tarde.';
 const MSG_LIMITE_CADASTRO_EMAIL = 'Muitos cadastros de alunos em pouco tempo. Tente novamente mais tarde.';
 

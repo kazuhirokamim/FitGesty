@@ -9,7 +9,8 @@ const crypto = require('node:crypto');
 const { normalizeOptionalPhone } = require('./captacao-validation');
 const {
   SUPABASE_URL, SUPABASE_KEY, LOCAL_DB, TZ_APP, SENHA_MIN, upgradeLegacyPassword,
-  hashPassword, verifyPassword, sbFetch, isInvalidUuid, colAusente, orFallback, erroValidacao
+  hashPassword, verifyPassword, sbFetch, isInvalidUuid, colAusente, orFallback, erroValidacao,
+  MSG_EMAIL_INDISPONIVEL
 } = require('./db-core');
 const { mapMember, getMembers, getMemberById } = require('./db-membros');
 const presenca = require('./db-presenca');
@@ -280,9 +281,6 @@ async function getUserById(id) {
 // ── MEMBERS (ISOLADOS POR ACADEMIA + CRIAÇÃO DE ACESSO DO ALUNO) ──────────
 
 
-
-// Mesma mensagem para conflito na própria academia ou em outra: não revela onde o e-mail existe.
-const MSG_EMAIL_INDISPONIVEL = 'Este e-mail não pode ser usado. Escolha outro.';
 
 async function insertMemberWithLogin(academyId, data, gestorId) {
   const cleanEmail = String(data.email).trim().toLowerCase();
@@ -647,7 +645,6 @@ module.exports = {
   getUserByEmail,
   getUsersByEmail,
   getUserById,
-  MSG_EMAIL_INDISPONIVEL,
   getMembers,
   getMemberById,
   insertMemberWithLogin,
