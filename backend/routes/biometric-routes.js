@@ -37,9 +37,13 @@ function resetChallenges() {
   loginChallenges.clear();
 }
 
+// Os desafios de cada mapa têm TTL fixo e entram em ordem (setBounded recoloca a chave no fim ao
+// regravá-la), então a ordem de inserção é a ordem de expiração: basta parar no primeiro vigente.
+// Custo amortizado O(1) por inserção em vez de varrer o mapa inteiro a cada uma (O(N^2)).
 function purgeExpired(map, now = nowFn()) {
   for (const [k, v] of map) {
-    if (v.exp <= now) map.delete(k);
+    if (v.exp > now) break;
+    map.delete(k);
   }
 }
 
@@ -55,6 +59,7 @@ function setBounded(map, key, value) {
   if (map.size >= MAX_CHALLENGES && !map.has(key)) {
     map.delete(map.keys().next().value);
   }
+  map.delete(key); // regravar renova o prazo: a chave volta para o fim, mantendo a ordem por expiração
   map.set(key, value);
 }
 
@@ -613,4 +618,4 @@ async function handle({ req, res, pathname, method }) {
   return false;
 }
 
-module.exports = { handle, setClock, resetChallenges };
+module.exports = { handle, setClock, resetChallenges, setBounded, purgeExpired };
