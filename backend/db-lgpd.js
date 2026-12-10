@@ -11,7 +11,7 @@
   =============================================================================
 */
 
-const { sbFetch, sbFetchPaginado, isInvalidUuid, orFallback, erroValidacao } = require('./db-core');
+const { sbFetch, sbFetchPaginado, isInvalidUuid, orFallback, erroValidacao, LOCAL_DB } = require('./db-core');
 
 const enc = encodeURIComponent;
 const SEM_ACESSIBILIDADE = 'nenhuma informada';
@@ -59,8 +59,20 @@ const apagarPorFiltro = (tabela, filtro) =>
 
 const apagarBiometrias = (filtro) => apagarPorFiltro('biometrias', filtro);
 
+// Um DELETE por lote de user_id=in.(...) em vez de um por usuário (N+1). Lote limitado para a URL não estourar.
+// O banco local (arquivo JSON, sem rede) não emula "in": ali o custo por usuário é nulo e segue por eq.
+const LOTE_IDS_BIOMETRIA = 100;
+
 async function apagarBiometriasDosUsuarios(usuarios) {
-  for (const u of usuarios || []) await apagarBiometrias(`user_id=eq.${enc(u.id)}`);
+  const ids = (usuarios || []).map((u) => u && u.id).filter((id) => id != null && id !== '');
+  if (LOCAL_DB) {
+    for (const id of ids) await apagarBiometrias(`user_id=eq.${enc(id)}`);
+    return;
+  }
+  for (let i = 0; i < ids.length; i += LOTE_IDS_BIOMETRIA) {
+    const lote = ids.slice(i, i + LOTE_IDS_BIOMETRIA).map((id) => enc(id)).join(',');
+    await apagarBiometrias(`user_id=in.(${lote})`);
+  }
 }
 
 async function deleteMember(id) {
