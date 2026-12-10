@@ -11,6 +11,10 @@
 */
 
 const db = require('../db');
+
+const CAMPOS_FUNCIONARIO_MEMBRO = (m) => ({
+  id: m.id, name: m.name, plan: m.plan, status: m.status, planEndDate: m.planEndDate
+});
 const { STATUS, send, parseBody, invalidateSessionCache } = require('../http-utils');
 const { createRateLimiter } = require('../security');
 
@@ -94,7 +98,12 @@ async function handle({ req, res, pathname, method, searchParams, session, isDem
   const soGestor = () => done(STATUS.FORBIDDEN, { error: 'Ação restrita ao gestor da academia.' });
 
   if (method === 'GET' && !id) {
-    if (collection === 'members') return done(STATUS.OK, await db.getMembers(academyId, searchParams.get('q') || ''));
+    if (collection === 'members') {
+      const membros = await db.getMembers(academyId, searchParams.get('q') || '');
+      // LGPD (minimização): o funcionário opera com nome, plano, status e vencimento. E-mail, telefone e
+      // necessidades de acessibilidade (dado sensível) ficam restritos ao gestor.
+      return done(STATUS.OK, isAdmin ? membros : membros.map(CAMPOS_FUNCIONARIO_MEMBRO));
+    }
     if (collection === 'tasks') return done(STATUS.OK, typeof db.getTasks === 'function' ? await db.getTasks(academyId) : []);
     return done(STATUS.OK, await db.getAnnouncements(academyId));
   }
