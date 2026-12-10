@@ -213,9 +213,14 @@ test('Parte A (erro): e-mail duplicado 409, plano inexistente 400, status invál
   assert.equal((await call('PUT', `/api/members/${aluno2.id}`, {
     token: tokenFuncA, body: { plan: 'Premium Inclusivo' }
   })).status, 403);
+  // O token antigo do aluno1 foi revogado pela troca de senha (Parte A feliz); o RBAC se testa com sessão nova.
+  const tokenAluno1Novo = (await call('POST', '/api/login', { body: { email: 'aluno1.novo@teste.com', password: 'novaSenha123' } })).body.token;
+  assert.equal((await call('PUT', `/api/members/${aluno2.id}`, {
+    token: tokenAluno1Novo, body: { name: 'Auto Edit' }
+  })).status, 403);
   assert.equal((await call('PUT', `/api/members/${aluno2.id}`, {
     token: tokenAluno1, body: { name: 'Auto Edit' }
-  })).status, 403);
+  })).status, 401);
 });
 
 test('Parte A (front estático): botão Editar em .fg-acoes e painel acessível com labels em admin-aluno-editar.js', () => {
