@@ -508,6 +508,9 @@ async function handleLoginVerify(req, res) {
         presenca = { registrada: false, mensagem: 'Cadastro de aluno não encontrado.' };
       } else if (String(member.status).toUpperCase() !== 'ATIVO') {
         presenca = { registrada: false, mensagem: `Presença não registrada: matrícula ${member.status}.` };
+      } else if (db.isPlanoVencido && db.isPlanoVencido(member)) {
+        // Mesma regra do app (aluno-routes): plano vencido não registra presença. O login em si segue válido.
+        presenca = { registrada: false, mensagem: 'Presença não registrada: seu plano está vencido. Procure a recepção.' };
       } else {
         const fnPresenca = db.registrarPresencaBiometrica || db.registrarPassagemCatraca;
         const r = await fnPresenca({ academyId: user.academyId, alunoId: member.id, alunoNome: member.name });
