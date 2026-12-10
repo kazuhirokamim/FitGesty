@@ -94,14 +94,29 @@ function renderCatraca(status = {}, stats = {}) {
   const tbAlunosCatraca = document.getElementById('tableCatracaAlunos');
   if (tbAlunosCatraca) {
     const ranking = Array.isArray(stats.rankingAlunos) ? stats.rankingAlunos : [];
+    // Índices construídos uma vez (O(N)): antes cada aluno varria ranking e histórico inteiros (O(N²)).
+    // No ranking vale a primeira ocorrência do aluno; no histórico, a ordem original (mais recente primeiro).
+    const rankingPorAluno = new Map();
+    for (const r of ranking) {
+      const chave = String(r.aluno_id || r.id);
+      if (!rankingPorAluno.has(chave)) rankingPorAluno.set(chave, r);
+    }
+    const entradasPorAluno = new Map();
+    for (const h of historico) {
+      if (h.tipo !== 'ENTRADA') continue;
+      const chave = String(h.aluno_id);
+      const e = entradasPorAluno.get(chave);
+      if (e) e.total += 1;
+      else entradasPorAluno.set(chave, { total: 1, ultimo: h.data_hora });
+    }
     tbAlunosCatraca.innerHTML = stateMembers.length === 0
       ? '<tr><td colspan="5" class="fg-u-07">Nenhum aluno cadastrado ainda. Use “Novo aluno” para matricular o primeiro.</td></tr>'
       : stateMembers.map(m => {
-          const rk = ranking.find(r => String(r.aluno_id || r.id) === String(m.id));
-          const logsAluno = historico.filter(h => String(h.aluno_id) === String(m.id) && h.tipo === 'ENTRADA');
-          const totalEntradas = rk ? Number(rk.total || rk.acessos || 0) : logsAluno.length;
-          const ultimo = logsAluno[0]?.data_hora
-            ? new Date(logsAluno[0].data_hora).toLocaleDateString('pt-BR')
+          const rk = rankingPorAluno.get(String(m.id));
+          const entradasAluno = entradasPorAluno.get(String(m.id));
+          const totalEntradas = rk ? Number(rk.total || rk.acessos || 0) : (entradasAluno ? entradasAluno.total : 0);
+          const ultimo = entradasAluno && entradasAluno.ultimo
+            ? new Date(entradasAluno.ultimo).toLocaleDateString('pt-BR')
             : 'Sem registro';
           return `<tr>
             <td><strong>${escapeHtml(m.name)}</strong></td>
@@ -156,7 +171,31 @@ async function excluirAviso(id) {
 }
 
 // ── CARREGAMENTO INICIAL COMPLETO ───────────────────────────────────────────
-async function carregarTudo() {
+// Chamadas concorrentes não disparam uma rodada de requisições cada: quem chega com uma rodada em
+// andamento compartilha UMA rodada seguinte (os dados podem ter mudado depois que a atual começou).
+let carregarTudoEmCurso = null;
+let carregarTudoSeguinte = null;
+
+function iniciarRodadaCarregarTudo() {
+  const rodada = carregarTudoUmaVez().finally(() => {
+    if (carregarTudoEmCurso === rodada) carregarTudoEmCurso = null;
+  });
+  carregarTudoEmCurso = rodada;
+  return rodada;
+}
+
+function carregarTudo() {
+  if (!carregarTudoEmCurso) return iniciarRodadaCarregarTudo();
+  if (!carregarTudoSeguinte) {
+    carregarTudoSeguinte = carregarTudoEmCurso.then(() => {
+      carregarTudoSeguinte = null;
+      return iniciarRodadaCarregarTudo();
+    });
+  }
+  return carregarTudoSeguinte;
+}
+
+async function carregarTudoUmaVez() {
   const academyName = FG.session.get('fit_academy_name') || 'Minha academia';
   setTxt('sidebarAcademyName', academyName);
 
