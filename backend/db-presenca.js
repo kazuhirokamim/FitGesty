@@ -104,9 +104,10 @@ async function registrarSaidaCatraca({ academyId, alunoId, alunoNome, metodo = '
 }
 
 async function getStatusPresenca(academyId) {
-  const q = academyId
-    ? `academy_id=eq.${encodeURIComponent(academyId)}&order=data_hora.desc,id.desc&limit=1000`
-    : 'order=data_hora.desc,id.desc&limit=1000';
+  if (!academyId || !String(academyId).trim()) {
+    return { totalPresentes: 0, presentesAgora: [], entradasHoje: 0, saidasHoje: 0, historico: [] };
+  }
+  const q = `academy_id=eq.${encodeURIComponent(academyId)}&order=data_hora.desc,id.desc&limit=1000`;
   const todos = (await sbFetch('acessos', { query: q })) || [];
   const historico = todos.slice(0, 25);
 

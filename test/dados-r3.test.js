@@ -174,12 +174,22 @@ test('D3 borda: academyId falsy devolve lista vazia, sem vazar outras academias'
   await db.insertAnnouncement(acadB.id, { title: 'Aviso B2', message: 'y' });
   await db.insertTask(acadB.id, { title: 'Tarefa B' });
   await db.insertEquipamento(acadB.id, { name: 'Supino B' });
-  for (const v of [undefined, null, '', 0]) {
+  const membrosB = await db.getMembers(acadB.id);
+  const alunoRefB = membrosB[0];
+  await db.registrarTreino({ academyId: acadB.id, alunoId: alunoRefB.id, alunoNome: alunoRefB.name, tipo: 'A', minutos: 40, exercicios: ['Supino'] });
+  await db.registrarPresencaBiometrica({ academyId: acadB.id, alunoId: alunoRefB.id, alunoNome: alunoRefB.name });
+  assert.ok((await db.getTreinosAcademia(acadB.id)).length >= 1, 'controle positivo de treinos em acadB');
+  assert.ok((await db.getStatusPresenca(acadB.id)).entradasHoje >= 1, 'controle positivo de presenca em acadB');
+  for (const v of [undefined, null, '', '   ', 0]) {
     assert.deepEqual(await db.getAnnouncements(v), []);
     assert.deepEqual(await db.getTasks(v), []);
     assert.deepEqual(await db.getMembers(v), []);
     assert.deepEqual(await db.getEquipamentos(v), []);
     assert.deepEqual(await db.getTreinosAcademia(v), []);
+    const pres = await db.getStatusPresenca(v);
+    assert.equal(pres.totalPresentes, 0);
+    assert.equal(pres.entradasHoje, 0);
+    assert.deepEqual(pres.historico, []);
   }
 });
 
@@ -224,18 +234,23 @@ test('D5 erro: o painel do gestor não fala na primeira pessoa do aluno', () => 
 });
 
 test('D1-POST: POST /api/members devolve 409 uniforme em conflito próprio ou cross-tenant e limita sondagem', async () => {
-  const propria = await call('POST', '/api/members', { token: tokenA, body: { name: 'Dup A', email: 'a2-r3@teste.com', password: 'senha1234' } });
-  const outra = await call('POST', '/api/members', { token: tokenA, body: { name: 'Dup B', email: 'aluno-b2-r3@teste.com', password: 'senha1234' } });
+  const emailProprio = 'dup-proprio-d1post@teste.com';
+  const emailCross = 'dup-cross-d1post@teste.com';
+  await db.insertMemberWithLogin(acadA.id, { name: 'Ref A', email: emailProprio, password: 'senha1234' });
+  await db.insertMemberWithLogin(acadB.id, { name: 'Ref B', email: emailCross, password: 'senha1234' });
+  const propria = await call('POST', '/api/members', { token: tokenA, body: { name: 'Dup A', email: emailProprio, password: 'senha1234' } });
+  const outra = await call('POST', '/api/members', { token: tokenA, body: { name: 'Dup B', email: emailCross, password: 'senha1234' } });
   assert.equal(propria.status, 409);
   assert.equal(outra.status, 409);
   assert.equal(propria.body.error, outra.body.error);
   assert.equal(propria.body.error, 'Este e-mail não pode ser usado. Escolha outro.');
   for (let i = 0; i < 28; i += 1) {
-    const r = await call('POST', '/api/members', { token: tokenA, body: { name: `Sonda ${i}`, email: 'aluno-b2-r3@teste.com', password: 'senha1234' } });
+    const r = await call('POST', '/api/members', { token: tokenA, body: { name: `Sonda ${i}`, email: emailCross, password: 'senha1234' } });
     assert.equal(r.status, 409);
   }
-  const bloq = await call('POST', '/api/members', { token: tokenA, body: { name: 'Sonda 31', email: 'aluno-b2-r3@teste.com', password: 'senha1234' } });
+  const bloq = await call('POST', '/api/members', { token: tokenA, body: { name: 'Sonda 31', email: emailCross, password: 'senha1234' } });
   assert.equal(bloq.status, 429);
+  assert.equal(bloq.body.error, 'Muitos cadastros de alunos em pouco tempo. Tente novamente mais tarde.');
   assert.ok(Number(bloq.headers['retry-after']) >= 1);
 });
 

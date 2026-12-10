@@ -320,26 +320,20 @@ async function insertMemberWithLogin(academyId, data, gestorId) {
   });
 
   if (senha) {
-    const existingInAcademy = await sbFetch('users', {
-      query: `academy_id=eq.${encodeURIComponent(academyId)}&email=eq.${encodeURIComponent(cleanEmail)}&role=eq.aluno&limit=1`,
-      single: true
+    await sbFetch('users', {
+      method: 'POST',
+      single: true,
+      body: {
+        id: crypto.randomUUID(),
+        name: data.name,
+        email: cleanEmail,
+        password_hash: hashPassword(senha),
+        role: 'aluno',
+        academy_id: academyId,
+        member_id: memberId,
+        created_at: now
+      }
     });
-    if (!existingInAcademy) {
-      await sbFetch('users', {
-        method: 'POST',
-        single: true,
-        body: {
-          id: crypto.randomUUID(),
-          name: data.name,
-          email: cleanEmail,
-          password_hash: hashPassword(senha),
-          role: 'aluno',
-          academy_id: academyId,
-          member_id: memberId,
-          created_at: now
-        }
-      });
-    }
   }
 
   return mapMember(row);

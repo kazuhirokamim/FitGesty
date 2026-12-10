@@ -23,11 +23,15 @@ const limiteTrocaEmail = createRateLimiter({ max: TROCAS_EMAIL_MAX, windowMs: TR
 const limiteCadastroEmail = createRateLimiter({ max: CADASTROS_EMAIL_MAX, windowMs: TROCAS_EMAIL_JANELA_MS });
 const resetLimiteTrocaEmail = () => { limiteTrocaEmail.reset(); limiteCadastroEmail.reset(); };
 
-function checarLimiteEmail(res, req, limiter, chave) {
+const MSG_EMAIL_INDISPONIVEL = 'Este e-mail não pode ser usado. Escolha outro.';
+const MSG_LIMITE_TROCA_EMAIL = 'Muitas trocas de e-mail em pouco tempo. Tente novamente mais tarde.';
+const MSG_LIMITE_CADASTRO_EMAIL = 'Muitos cadastros de alunos em pouco tempo. Tente novamente mais tarde.';
+
+function checarLimiteEmail(res, req, limiter, chave, mensagem = MSG_LIMITE_TROCA_EMAIL) {
   const bloqueio = limiter.peek(chave);
   if (bloqueio.blocked) {
     send(res, STATUS.TOO_MANY_REQUESTS, {
-      error: 'Muitas trocas de e-mail em pouco tempo. Tente novamente mais tarde.',
+      error: mensagem,
       retryAfterSec: bloqueio.retryAfterSec
     }, { 'Retry-After': String(bloqueio.retryAfterSec) }, req);
     return true;
@@ -102,7 +106,7 @@ async function handle({ req, res, pathname, method, searchParams, session, isDem
       return done(STATUS.BAD_REQUEST, { error: 'Informe nome e e-mail do aluno.' });
     }
     if (collection === 'members' && !dataIsoValida(payload.planEndDate)) return done(STATUS.BAD_REQUEST, { error: MSG_DATA_VENCIMENTO });
-    if (collection === 'members' && checarLimiteEmail(res, req, limiteCadastroEmail, String(session.userId || academyId))) {
+    if (collection === 'members' && checarLimiteEmail(res, req, limiteCadastroEmail, String(session.userId || academyId), MSG_LIMITE_CADASTRO_EMAIL)) {
       return true;
     }
     try {
@@ -115,7 +119,7 @@ async function handle({ req, res, pathname, method, searchParams, session, isDem
       if (err.statusCode === 409) return done(STATUS.CONFLICT, { error: err.message });
       if (err.validation) return done(STATUS.BAD_REQUEST, { error: err.message });
       if (err.code === '23505' || (err.message && err.message.includes('duplicate'))) {
-        return done(STATUS.CONFLICT, { error: 'Este e-mail não pode ser usado. Escolha outro.' });
+        return done(STATUS.CONFLICT, { error: MSG_EMAIL_INDISPONIVEL });
       }
       console.error(`[${collection}] erro ao criar:`, err.message);
       return done(STATUS.SERVER_ERROR, { error: 'Não foi possível salvar agora. Tente novamente.' });
