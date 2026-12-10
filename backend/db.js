@@ -465,7 +465,7 @@ const EQUIP_SITUACOES = ['Operacional', 'Em manutenção', 'Quebrado', 'Fora de 
 const EQUIP_CATEGORIAS = ['Musculação', 'Cardio', 'Funcional', 'Outro'];
 
 async function getEquipamentos(academyId) {
-  if (!academyId) return [];
+  if (!academyId || !String(academyId).trim()) return [];
   const rows = await sbFetch('equipamentos', { query: `academy_id=eq.${encodeURIComponent(academyId)}&order=created_at.desc` });
   return (rows || []).map(mapEquipamento);
 }
@@ -522,7 +522,7 @@ async function deleteEquipamento(academyId, id) {
 }
 
 async function getAnnouncements(academyId) {
-  if (!academyId) return []; // tenant obrigatório: sem academia, nada é lido
+  if (!academyId || !String(academyId).trim()) return []; // tenant obrigatório: sem academia, nada é lido
   const q = `academy_id=eq.${encodeURIComponent(academyId)}&order=created_at.desc`;
   const rows = await sbFetch('announcements', { query: q });
   return (rows || []).map(mapAnnouncement);
@@ -551,7 +551,7 @@ async function deleteAnnouncement(academyId, id) {
 
 // ── TAREFAS OPERACIONAIS (HOJE) ───────────────────────────────────────────
 async function getTasks(academyId) {
-  if (!academyId) return []; // tenant obrigatório: sem academia, nada é lido
+  if (!academyId || !String(academyId).trim()) return []; // tenant obrigatório: sem academia, nada é lido
   const q = `academy_id=eq.${encodeURIComponent(academyId)}&order=created_at.desc`;
   return (await orFallback(sbFetch('tasks', { query: q }), [])) || [];
 }
@@ -647,6 +647,7 @@ module.exports = {
   getUserByEmail,
   getUsersByEmail,
   getUserById,
+  MSG_EMAIL_INDISPONIVEL,
   getMembers,
   getMemberById,
   insertMemberWithLogin,

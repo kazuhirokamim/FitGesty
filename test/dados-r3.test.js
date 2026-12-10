@@ -176,7 +176,7 @@ test('D3 borda: academyId falsy devolve lista vazia, sem vazar outras academias'
   await db.insertEquipamento(acadB.id, { name: 'Supino B' });
   const membrosB = await db.getMembers(acadB.id);
   const alunoRefB = membrosB[0];
-  await db.registrarTreino({ academyId: acadB.id, alunoId: alunoRefB.id, alunoNome: alunoRefB.name, tipo: 'A', minutos: 40, exercicios: ['Supino'] });
+  await db.registrarTreino({ academyId: acadB.id, alunoId: alunoRefB.id, alunoNome: alunoRefB.name, tipo: 'A', minutos: 40, exercicios: [{ nome: 'Supino', series: '3x10' }] });
   await db.registrarPresencaBiometrica({ academyId: acadB.id, alunoId: alunoRefB.id, alunoNome: alunoRefB.name });
   assert.ok((await db.getTreinosAcademia(acadB.id)).length >= 1, 'controle positivo de treinos em acadB');
   assert.ok((await db.getStatusPresenca(acadB.id)).entradasHoje >= 1, 'controle positivo de presenca em acadB');
@@ -252,6 +252,20 @@ test('D1-POST: POST /api/members devolve 409 uniforme em conflito próprio ou cr
   assert.equal(bloq.status, 429);
   assert.equal(bloq.body.error, 'Muitos cadastros de alunos em pouco tempo. Tente novamente mais tarde.');
   assert.ok(Number(bloq.headers['retry-after']) >= 1);
+});
+
+test('D1-POST 23505: erro de unicidade do banco (23505) retorna 409 com mensagem uniforme', async () => {
+  const crud = require('../backend/routes/crud-routes');
+  crud.resetLimiteTrocaEmail();
+  const origInsert = db.insertMemberWithLogin;
+  db.insertMemberWithLogin = async () => { throw Object.assign(new Error('duplicate key value'), { code: '23505' }); };
+  try {
+    const r = await call('POST', '/api/members', { token: tokenA, body: { name: 'Race', email: 'race-23505@teste.com', password: 'senha1234' } });
+    assert.equal(r.status, 409);
+    assert.equal(r.body.error, db.MSG_EMAIL_INDISPONIVEL);
+  } finally {
+    db.insertMemberWithLogin = origInsert;
+  }
 });
 
 // ── D6: status de pedidos de privacidade ──────────────────────────────────

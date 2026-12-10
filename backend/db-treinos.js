@@ -159,7 +159,7 @@ async function getTreinosAluno(alunoId, limit = 30) {
 }
 
 async function getTreinosAcademia(academyId, limit = 40) {
-  if (!academyId) return [];
+  if (!academyId || !String(academyId).trim()) return [];
   const q = `academy_id=eq.${encodeURIComponent(academyId)}&order=data_hora.desc&limit=${limit}`;
   return ((await orFallback(sbFetch('treinos', { query: q }), [])) || []).map(mapTreino);
 }

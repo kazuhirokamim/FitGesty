@@ -21,7 +21,7 @@ function mapMember(row) {
 }
 
 async function getMembers(academyId, query = '') {
-  if (!academyId) return [];
+  if (!academyId || !String(academyId).trim()) return [];
   const filters = ['order=created_at.desc', `academy_id=eq.${encodeURIComponent(academyId)}`];
   const queryLimpa = String(query || '').replace(/[,()*]/g, '').trim();
   if (queryLimpa) {

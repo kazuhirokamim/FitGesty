@@ -14,9 +14,10 @@
 
 ## The Problem & Constraints
 
-Small and mid-sized gyms often run on fragmented spreadsheets, losing track of plan expirations, equipment maintenance, member attendance, and lead conversion. **FitGesty** unifies the entire gym lifecycle across **three strictly isolated RBAC surfaces**:
+Small and mid-sized gyms often run on fragmented spreadsheets, losing track of plan expirations, equipment maintenance, member attendance, and lead conversion. **FitGesty** unifies the entire gym lifecycle across **four role-scoped RBAC surfaces**:
 - **Superadmin:** Multi-tenant SaaS accounts, plans, platform costs, and B2B owner leads.
 - **Gym Owner / Manager (`admin`):** Members, billing & DRE indicators, attendance access log, equipment inventory, tasks, and prospective-student funnel.
+- **Staff (`funcionario`):** Daily floor operations, equipment status, task execution, and attendance monitoring.
 - **Member Portal (`aluno`):** Custom A–D workout splits, exercise timers & XP tracking, attendance heatmap, plan validity, and WebAuthn device biometrics.
 
 ---
@@ -40,7 +41,7 @@ flowchart LR
 
     subgraph Data["Persistence Layer"]
         PG[("Supabase PostgreSQL<br/>Row Level Security (RLS)")]
-        Local[("Local Mock DB / SQLite WAL<br/>Offline Dev & Test Isolation")]
+        Local[("Local JSON Mock DB (backend/local-db.js)<br/>Offline Dev & Test Isolation")]
     end
 
     Client -->|REST API (Bearer JWT)| Mux
@@ -55,10 +56,10 @@ flowchart LR
 
 13 formal Architecture Decision Records (`ADR-006` to `ADR-018`) live in [`docs/adr/`](docs/adr/):
 
-- **[ADR-006 — Zero External Runtime Dependencies](docs/adr/ADR-006-migracao-sqlite-e-hardening.md):** Built the HTTP router, stream parsing (with 1 MB DoS payload cap), JWT signing (`node:crypto`), and native test runner directly on Node.js primitives without Express or third-party auth middleware. *Trade-off:* Higher upfront boilerplate; accepted to master HTTP/security fundamentals and eliminate supply-chain bloat.
+- **Zero External Runtime Dependencies ([ADR-006](docs/adr/ADR-006-migracao-sqlite-e-hardening.md) & backend core):** Built the HTTP router, stream parsing (with 1 MB DoS payload cap), JWT signing (`node:crypto`), and native test runner directly on Node.js primitives without Express or third-party auth middleware. *Trade-off:* Higher upfront boilerplate; accepted to master HTTP/security fundamentals and eliminate supply-chain bloat.
 - **[ADR-015 — WebAuthn Device Biometrics](docs/adr/ADR-015-biometria-webauthn.md):** Bound biometric credentials strictly to member accounts with per-credential limits (`409` on overflow, `429` rate limits) and guaranteed privilege isolation (member biometrics can never escalate to manager access).
-- **[ADR-014 & ADR-017 — LGPD Privacy Channel & 12-Month Retention](docs/adr/ADR-017-canal-de-privacidade.md):** Added dedicated privacy request workflows, explicit accessibility consent logging, and automated data retention rules.
-- **[ADR-018 — Scoped Rate Limiting & Session Hardening](docs/adr/ADR-018-limitador-de-tentativas.md):** Per-tab JWT (`sessionStorage`) + `HttpOnly` gate cookie, real `POST /api/logout` via `jti` denylist, strict tenant extraction (`academyId` derived exclusively from verified token, never request body/URL), and security headers (`CSP`, `X-Frame-Options: DENY`, `nosniff`).
+- **[ADR-014](docs/adr/ADR-014-contato-e-retencao-lgpd.md) & [ADR-017](docs/adr/ADR-017-canal-de-privacidade.md) — LGPD Privacy Channel & 12-Month Retention:** Dedicated privacy request workflows, explicit accessibility consent logging, and scripted 12-month data retention purge (`scripts/purgar-retencao.js`, manual CLI execution by design in v2).
+- **[ADR-018 — Scoped Rate Limiting](docs/adr/ADR-018-limitador-de-tentativas.md) & Session Hardening:** Per-tab JWT (`sessionStorage`) + `HttpOnly` gate cookie, real `POST /api/logout` via `jti` denylist, strict tenant extraction (`academyId` derived exclusively from verified token, never request body/URL), and security headers (`CSP`, `X-Frame-Options: DENY`, `nosniff`).
 
 ---
 
