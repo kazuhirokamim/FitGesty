@@ -146,9 +146,11 @@ async function handleLogin(req, res) {
     }, {}, req);
   }
 
-  const matchingUsers = typeof db.getUsersByEmail === 'function'
+  // O superadmin só entra pelo ramo acima (SUPER_ADMIN_* do ambiente é a fonte da verdade). A linha
+  // semeada no banco nunca autentica: senão a senha antiga seguiria valendo após a rotação do segredo.
+  const matchingUsers = (typeof db.getUsersByEmail === 'function'
     ? await db.getUsersByEmail(cleanEmail)
-    : [await db.getUserByEmail(cleanEmail)].filter(Boolean);
+    : [await db.getUserByEmail(cleanEmail)].filter(Boolean)).filter(u => u.role !== 'superadmin');
 
   if (!matchingUsers.length) {
     // E-mail inexistente: gasta o mesmo custo de scrypt para não revelar o cadastro pelo tempo de resposta.
