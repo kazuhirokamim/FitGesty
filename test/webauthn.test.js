@@ -20,6 +20,11 @@ const path = require('node:path');
 const { Readable } = require('node:stream');
 const { spawnSync } = require('node:child_process');
 
+// Produção recusa FITGESTY_LOCAL_DB=1 (falha fechado): o boot real de produção roda sem banco configurado.
+function spawnProducaoSemBancoLocal(cmd, args, opts) {
+  return spawnSync(cmd, args, { ...opts, env: { ...opts.env, FITGESTY_LOCAL_DB: '', SUPABASE_URL: '', SUPABASE_KEY: '' } });
+}
+
 const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'fitgesty-wa-'));
 process.env.FITGESTY_LOCAL_DB_PATH = path.join(tmpDir, 'db.json');
 
@@ -555,7 +560,7 @@ test('produção sem WEBAUTHN_RP_ID/WEBAUTHN_ORIGIN: servidor sobe e rotas de bi
   assert.equal(r3.status, 503);
 
   // Confirma boot real em NODE_ENV=production sem variáveis WebAuthn
-  const probe = spawnSync(
+  const probe = spawnProducaoSemBancoLocal(
     process.execPath,
     [
       '-e',
