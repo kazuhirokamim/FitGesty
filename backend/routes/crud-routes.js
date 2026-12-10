@@ -157,6 +157,9 @@ async function handle({ req, res, pathname, method, searchParams, session, isDem
       } catch (err) {
         if (err.statusCode === 409) return done(STATUS.CONFLICT, { error: err.message });
         if (err.validation) return done(STATUS.BAD_REQUEST, { error: err.message });
+        if (err.code === '23505' || (err.message && err.message.includes('duplicate'))) {
+          return done(STATUS.CONFLICT, { error: MSG_EMAIL_INDISPONIVEL });
+        }
         console.error('[members PUT]', err.message);
         return done(STATUS.SERVER_ERROR, { error: 'Não foi possível atualizar o aluno agora.' });
       }
