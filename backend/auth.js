@@ -43,10 +43,17 @@ const DEFAULT_EXP_SECONDS = 24 * 60 * 60; // 24 horas
 // ── REVOGAÇÃO DE TOKENS (logout real) ─────────────────────────────────────
 // Denylist em memória: jti -> exp (segundos). A entrada some quando o token expiraria de qualquer forma.
 // Limitação conhecida: some ao reiniciar o processo e não é compartilhada entre instâncias.
+// Limite de tamanho: ao encher, primeiro descarta as vencidas; se ainda assim cheio, descarta a mais antiga
+// inserida (a primeira do Map), que é a que mais perto está de expirar. Evita crescimento sem fim da memória.
+const MAX_REVOKED = 50000;
 const revokedJti = new Map();
 
 function purgeRevoked(nowSec = Math.floor(Date.now() / 1000)) {
   for (const [jti, exp] of revokedJti) if (exp <= nowSec) revokedJti.delete(jti);
+}
+
+function revokedCount() {
+  return revokedJti.size;
 }
 setInterval(purgeRevoked, 5 * 60 * 1000).unref();
 
@@ -130,6 +137,10 @@ function verifyToken(token, secret = JWT_SECRET) {
 function revokeToken(token) {
   const payload = verifyToken(token);
   if (!payload || !payload.jti) return false;
+  if (revokedJti.size >= MAX_REVOKED && !revokedJti.has(payload.jti)) {
+    purgeRevoked();
+    if (revokedJti.size >= MAX_REVOKED) revokedJti.delete(revokedJti.keys().next().value);
+  }
   revokedJti.set(payload.jti, payload.exp || Math.floor(Date.now() / 1000) + DEFAULT_EXP_SECONDS);
   return true;
 }
@@ -138,6 +149,9 @@ module.exports = {
   generateToken,
   verifyToken,
   revokeToken,
+  purgeRevoked,
+  revokedCount,
+  MAX_REVOKED,
   passwordFingerprint,
   resolveJwtSecret,
   JWT_SECRET

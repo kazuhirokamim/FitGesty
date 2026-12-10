@@ -109,6 +109,8 @@ async function upgradeLegacyPassword(user, password) {
   return true;
 }
 
+const SB_FETCH_TIMEOUT_MS = 15000;
+
 async function sbFetch(table, { method = 'GET', query = '', body = null, single = false } = {}) {
   if (LOCAL_DB) return localFetch(table, { method, query, body, single });
   if (!SUPABASE_URL || !SUPABASE_KEY) {
@@ -124,13 +126,30 @@ async function sbFetch(table, { method = 'GET', query = '', body = null, single 
   };
   if (single) headers['Accept'] = 'application/vnd.pgrst.object+json';
 
-  const res = await fetch(url, {
-    method,
-    headers,
-    body: body ? JSON.stringify(body) : null
-  });
-
-  const text = await res.text();
+  // Timeout (AbortController): um Supabase que não responde não pode pendurar a requisição para sempre.
+  const limiteMs = Number(process.env.SB_FETCH_TIMEOUT_MS) > 0 ? Number(process.env.SB_FETCH_TIMEOUT_MS) : SB_FETCH_TIMEOUT_MS;
+  const controle = new AbortController();
+  const timer = setTimeout(() => controle.abort(), limiteMs);
+  let text;
+  let res;
+  try {
+    res = await fetch(url, {
+      method,
+      headers,
+      body: body ? JSON.stringify(body) : null,
+      signal: controle.signal
+    });
+    text = await res.text();
+  } catch (e) {
+    if (controle.signal.aborted) {
+      const err = new Error(`O banco de dados demorou mais de ${Math.max(1, Math.round(limiteMs / 1000))} s para responder (tempo esgotado).`);
+      err.status = 504;
+      throw err;
+    }
+    throw e;
+  } finally {
+    clearTimeout(timer);
+  }
   let data = null;
   try { data = text ? JSON.parse(text) : null; } catch { data = text; }
 
