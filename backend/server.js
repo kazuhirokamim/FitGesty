@@ -201,7 +201,15 @@ async function handleRequest(req, res) {
   security.applySecurityHeaders(res);
   security.applyCors(req, res);
 
-  const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+  // Host/URL malformados viram 400 (antes a exceção escapava do try e derrubava o processo).
+  let url;
+  try {
+    url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+  } catch {
+    res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('Requisição inválida');
+    return;
+  }
   try {
     if (url.pathname.startsWith('/api/')) return await handleApi(req, res, url);
 
