@@ -60,11 +60,6 @@ function sendOperationError(res, status, err, req = null, contexto = 'operação
   return send(res, status, { error: MSG_OPERACAO_FALHOU }, {}, req);
 }
 
-function escapeHtml(str) {
-  if (typeof str !== 'string') return str;
-  return str.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[c]));
-}
-
 const MAX_BODY_BYTES = 1_000_000;
 
 function parseBody(req) {
@@ -230,7 +225,6 @@ module.exports = {
   send,
   sendOperationError,
   MSG_OPERACAO_FALHOU,
-  escapeHtml,
   parseBody,
   getBrowserSession,
   getBearerToken,

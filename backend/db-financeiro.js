@@ -63,12 +63,6 @@ async function excluirDespesa(academyId, id) {
   return { ok: true };
 }
 
-const DEFAULT_PLANOS = [
-  { id: 'mensal', nome: 'Mensal', preco: 120 },
-  { id: 'estudante', nome: 'Estudante', preco: 90 },
-  { id: 'premium', nome: 'Premium Inclusivo', preco: 180 }
-];
-
 function normalizarPlanos(lista, cfgLegacy = {}) {
   if (Array.isArray(lista) && lista.length > 0) {
     return lista

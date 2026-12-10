@@ -78,9 +78,6 @@ function validateStudentLeadPayload(payload) {
     ? payload.answers
     : null;
   const src = answers ? { ...payload, ...answers } : (payload && typeof payload === 'object' ? payload : {});
-  const metadata = (payload && typeof payload.metadata === 'object' && payload.metadata && !Array.isArray(payload.metadata))
-    ? payload.metadata
-    : {};
 
   if (typeof src.nome !== 'string' || !src.nome.trim()) {
     return { error: 'Informe seu nome completo.' };
@@ -152,13 +149,6 @@ function validateStudentLeadPayload(payload) {
   if (src.consentimento_lgpd !== true) {
     return { error: 'É obrigatório confirmar o consentimento LGPD para prosseguir.' };
   }
-
-  const cleanMeta = (val, max) => {
-    if (typeof val !== 'string') return null;
-    const t = val.trim().slice(0, max);
-    return t || null;
-  };
-  const utms = (metadata.utms && typeof metadata.utms === 'object') ? metadata.utms : {};
 
   return {
     value: {
