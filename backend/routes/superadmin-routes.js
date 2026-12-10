@@ -10,7 +10,7 @@
 const db = require('../db');
 const { LEAD_STATUSES, normalizeOptionalPhone, validateCityState } = require('../captacao-validation');
 const { SENHA_MIN } = require('../db-core');
-const { STATUS, send, sendOperationError, parseBody, clearAcademyStatusCache } = require('../http-utils');
+const { STATUS, send, sendOperationError, parseBody, clearAcademyStatusCache, invalidateSessionCache } = require('../http-utils');
 const { validatePlanos, validateDespesas } = require('../plataforma-validation');
 const { PRIVACIDADE_STATUS } = require('../privacidade-validation');
 
@@ -165,6 +165,7 @@ async function handle({ req, res, pathname, method, session, isDemo }) {
         return true;
       }
       const admin = await db.upsertAcademyAdmin({ academyId, name: name || 'Gestor', email, password });
+      invalidateSessionCache({ userId: admin.id });
       // Nunca devolve a linha crua: o hash de senha não sai do servidor.
       send(res, STATUS.OK, {
         id: admin.id,

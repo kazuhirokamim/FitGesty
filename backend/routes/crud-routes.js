@@ -11,7 +11,7 @@
 */
 
 const db = require('../db');
-const { STATUS, send, parseBody } = require('../http-utils');
+const { STATUS, send, parseBody, invalidateSessionCache } = require('../http-utils');
 const { createRateLimiter } = require('../security');
 
 // Trocas de e-mail de aluno por admin: reduz a enumeração de e-mails de outras academias (o e-mail de
@@ -153,6 +153,7 @@ async function handle({ req, res, pathname, method, searchParams, session, isDem
       try {
         // O academy_id de um aluno é imutável (nenhuma rota o altera), então a checagem acima basta.
         updated = await db.updateMember(id, camposPermitidos, session.userId);
+        if (payload.password !== undefined) invalidateSessionCache({ memberId: id });
       } catch (err) {
         if (err.statusCode === 409) return done(STATUS.CONFLICT, { error: err.message });
         if (err.validation) return done(STATUS.BAD_REQUEST, { error: err.message });

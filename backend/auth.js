@@ -76,6 +76,13 @@ function sign(headerStr, payloadStr, secret = JWT_SECRET) {
     .replace(/\//g, '_');
 }
 
+// Impressão digital da senha (não reversível, 64 bits): vai no JWT como `pv`. Trocou a senha, mudou o hash,
+// mudou o `pv`: os tokens antigos deixam de bater e a sessão cai, sem coluna nova no banco.
+function passwordFingerprint(passwordHash) {
+  if (!passwordHash) return undefined;
+  return crypto.createHash('sha256').update(`pv1:${passwordHash}`).digest('hex').slice(0, 16);
+}
+
 function generateToken(payload, expiresInSeconds = DEFAULT_EXP_SECONDS) {
   const header = { alg: 'HS256', typ: 'JWT' };
   const exp = Math.floor(Date.now() / 1000) + expiresInSeconds;
@@ -131,6 +138,7 @@ module.exports = {
   generateToken,
   verifyToken,
   revokeToken,
+  passwordFingerprint,
   resolveJwtSecret,
   JWT_SECRET
 };

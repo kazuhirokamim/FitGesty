@@ -162,10 +162,11 @@ async function handleLogin(req, res) {
   const validUsers = matchingUsers.filter((_, i) => resultados[i]);
   if (!validUsers.length) return loginFalhou();
 
+  const upgraded = new Set();
   // Hash legado (texto puro/SHA-256) validou: regrava em scrypt agora. Falha na regravação não barra o login.
   if (typeof db.upgradeLegacyPassword === 'function') {
     for (const u of validUsers) {
-      try { await db.upgradeLegacyPassword(u, cleanPassword); } catch (err) {
+      try { if (await db.upgradeLegacyPassword(u, cleanPassword)) upgraded.add(u.id); } catch (err) {
         console.error('[login] migração de hash legado falhou:', err?.code || '', err?.message || String(err));
       }
     }
@@ -205,6 +206,7 @@ async function handleLogin(req, res) {
     academyName,
     role: user.role,
     amr: 'pwd',
+    pv: auth.passwordFingerprint(upgraded.has(user.id) ? (await db.getUserById(user.id))?.passwordHash : user.passwordHash),
     isDemo: false
   });
 

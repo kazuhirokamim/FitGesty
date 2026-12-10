@@ -530,6 +530,7 @@ async function handleLoginVerify(req, res) {
     academyName,
     role: user.role,
     amr: 'webauthn',
+    pv: auth.passwordFingerprint(user.passwordHash),
     isDemo: false
   });
 

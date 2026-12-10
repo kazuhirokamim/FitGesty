@@ -144,6 +144,17 @@ function clearAcademyStatusCache() {
   sessionExistsCache.clear();
 }
 
+// Esquece as sessões em cache de um usuário/aluno (exclusão, troca de senha): a próxima requisição
+// reconsulta o banco em vez de esperar o TTL. A chave do cache é `userId|memberId`.
+function invalidateSessionCache({ userId, memberId } = {}) {
+  const u = userId ? String(userId) : null;
+  const m = memberId ? String(memberId) : null;
+  for (const key of [...sessionExistsCache.keys()]) {
+    const [ku, km] = key.split('|');
+    if ((u && ku === u) || (m && km === m)) sessionExistsCache.delete(key);
+  }
+}
+
 function guardaCache(cache, key, valor) {
   if (cache.size >= ACADEMY_CACHE_MAX) cache.delete(cache.keys().next().value);
   cache.set(key, valor);
@@ -155,13 +166,24 @@ async function sessionSubjectsExist(session, db, t) {
   const memberId = session.memberId ? String(session.memberId) : null;
   if (!userId && !memberId) return true;
   const key = `${userId || ''}|${memberId || ''}`;
-  const hit = sessionExistsCache.get(key);
-  if (hit && hit.exp > t) return hit.existe;
-  let existe = true;
-  if (userId && typeof db.getUserById === 'function') existe = Boolean(await db.getUserById(userId));
-  if (existe && memberId && typeof db.getMemberById === 'function') existe = Boolean(await db.getMemberById(memberId));
-  guardaCache(sessionExistsCache, key, { existe, exp: t + ACADEMY_STATUS_TTL_MS });
-  return existe;
+  let hit = sessionExistsCache.get(key);
+  if (!(hit && hit.exp > t)) {
+    let existe = true;
+    let pv;
+    if (userId && typeof db.getUserById === 'function') {
+      const user = await db.getUserById(userId);
+      existe = Boolean(user);
+      pv = user ? auth.passwordFingerprint(user.passwordHash) : undefined;
+    }
+    if (existe && memberId && typeof db.getMemberById === 'function') existe = Boolean(await db.getMemberById(memberId));
+    hit = { existe, pv, exp: t + ACADEMY_STATUS_TTL_MS };
+    guardaCache(sessionExistsCache, key, hit);
+  }
+  if (!hit.existe) return false;
+  // Token emitido antes da última troca de senha (pv diferente) não vale mais. Tokens antigos sem `pv`
+  // (emitidos antes desta versão) seguem válidos até expirar em, no máximo, 24 h.
+  if (session.pv && hit.pv && session.pv !== hit.pv) return false;
+  return true;
 }
 
 // Retorna { ok: true } ou { ok: false, status, error }: 403 academia suspensa; 401 usuário/membro excluído.
@@ -215,6 +237,7 @@ module.exports = {
   getSession,
   checkAcademyActive,
   clearAcademyStatusCache,
+  invalidateSessionCache,
   getRedirectForRole,
   safeEqual
 };
