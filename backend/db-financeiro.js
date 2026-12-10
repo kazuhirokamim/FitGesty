@@ -89,19 +89,21 @@ function normalizarPlanos(lista, cfgLegacy = {}) {
 
 // Último acesso por aluno ativo: varre ENTRADAs da mais recente para a mais antiga, em páginas
 // de 1000, e para quando todos os ativos têm um acesso ou o histórico acaba.
-// Teto: 50 páginas (50.000 acessos); quem passar disso cai no fallback (data de cadastro).
+// Só as colunas aluno_id/data_hora e só os alunos ativos (aluno_id=in.(...), em lotes de 100 ids):
+// acessos de inativos não ocupam o teto de 50 páginas por lote (50.000 linhas), então o ponto cego
+// de quem tem o último acesso além das 50.000 linhas da academia inteira deixa de existir na prática.
+// Quem ainda passar do teto do lote cai no fallback (data de cadastro).
 const PAGINA_ACESSOS = 1000;
 const MAX_PAGINAS_ACESSOS = 50;
+const IDS_POR_LOTE_ACESSOS = 100;
+const LOTES_EM_PARALELO = 3;
 
 const LOTE_PAGINAS = 5;
 
 // Busca em lotes de 5 páginas em paralelo; as páginas de cada lote são processadas em ordem,
 // então o resultado é idêntico ao da varredura serial.
-async function ultimoAcessoDosAtivos(academyId, idsAtivos, { fetcher = sbFetch, local = LOCAL_DB } = {}) {
-  const ultimo = new Map();
-  const faltam = new Set(idsAtivos);
-  if (faltam.size === 0) return ultimo;
-  const base = `academy_id=eq.${encodeURIComponent(academyId)}&tipo=eq.ENTRADA&order=data_hora.desc,id.desc`;
+async function varrerAcessos(fetcher, base, ids, ultimo) {
+  const faltam = new Set(ids);
   const absorve = (rows) => {
     for (const a of rows) {
       if (!ultimo.has(a.aluno_id)) {
@@ -110,10 +112,6 @@ async function ultimoAcessoDosAtivos(academyId, idsAtivos, { fetcher = sbFetch, 
       }
     }
   };
-  if (local) {
-    absorve((await fetcher('acessos', { query: base })) || []);
-    return ultimo;
-  }
   for (let ini = 0; ini < MAX_PAGINAS_ACESSOS && faltam.size > 0; ini += LOTE_PAGINAS) {
     const fim = Math.min(ini + LOTE_PAGINAS, MAX_PAGINAS_ACESSOS);
     const requisicoes = [];
@@ -129,6 +127,29 @@ async function ultimoAcessoDosAtivos(academyId, idsAtivos, { fetcher = sbFetch, 
       if (faltam.size === 0) break;
     }
     if (acabou) break;
+  }
+}
+
+async function ultimoAcessoDosAtivos(academyId, idsAtivos, { fetcher = sbFetch, local = LOCAL_DB } = {}) {
+  const ultimo = new Map();
+  const ids = [...new Set(idsAtivos)];
+  if (ids.length === 0) return ultimo;
+  const comum = `academy_id=eq.${encodeURIComponent(academyId)}&tipo=eq.ENTRADA&order=data_hora.desc,id.desc`;
+  if (local) {
+    // Banco local (arquivo JSON): sem rede nem paginação, e sem o operador "in".
+    for (const a of (await fetcher('acessos', { query: comum })) || []) {
+      if (!ultimo.has(a.aluno_id)) ultimo.set(a.aluno_id, a.data_hora);
+    }
+    return ultimo;
+  }
+  const lotes = [];
+  for (let i = 0; i < ids.length; i += IDS_POR_LOTE_ACESSOS) lotes.push(ids.slice(i, i + IDS_POR_LOTE_ACESSOS));
+  for (let i = 0; i < lotes.length; i += LOTES_EM_PARALELO) {
+    await Promise.all(lotes.slice(i, i + LOTES_EM_PARALELO).map((lote) => {
+      const lista = lote.map((id) => encodeURIComponent(id)).join(',');
+      const base = `select=aluno_id,data_hora&${comum}&aluno_id=in.(${lista})`;
+      return varrerAcessos(fetcher, base, lote, ultimo);
+    }));
   }
   return ultimo;
 }
