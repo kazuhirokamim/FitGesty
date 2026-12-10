@@ -172,7 +172,9 @@ async function handle({ req, res, pathname, method, searchParams, session, isDem
       if (!existing || String(existing.academyId) !== academyId) {
         return done(STATUS.FORBIDDEN, { error: 'Registro não pertence à sua academia.' });
       }
-      return done(STATUS.OK, await db.deleteMember(id));
+      const removido = await db.deleteMember(id);
+      invalidateSessionCache({ memberId: id }); // sem isto o aluno excluído seguiria entrando até o TTL do cache
+      return done(STATUS.OK, removido);
     }
     if (collection === 'tasks' && typeof db.deleteTask === 'function') return done(STATUS.OK, await db.deleteTask(academyId, id));
     if (collection === 'announcements') return done(STATUS.OK, await db.deleteAnnouncement(academyId, id));
