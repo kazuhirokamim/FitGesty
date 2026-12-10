@@ -9,7 +9,7 @@ const crypto = require('node:crypto');
 const { normalizeOptionalPhone } = require('./captacao-validation');
 const {
   SUPABASE_URL, SUPABASE_KEY, LOCAL_DB, TZ_APP, SENHA_MIN, upgradeLegacyPassword,
-  hashPassword, verifyPassword, sbFetch, isInvalidUuid, colAusente, orFallback, erroValidacao,
+  hashPassword, hashPasswordAsync, verifyPassword, sbFetch, isInvalidUuid, colAusente, orFallback, erroValidacao,
   MSG_EMAIL_INDISPONIVEL
 } = require('./db-core');
 const { mapMember, getMembers, getMemberById } = require('./db-membros');
@@ -107,7 +107,7 @@ async function initDb() {
           id: crypto.randomUUID(),
           name: 'Dono FitGesty (Login Mestre)',
           email: masterEmail,
-          password_hash: hashPassword(masterPass),
+          password_hash: await hashPasswordAsync(masterPass),
           role: 'superadmin',
           created_at: new Date().toISOString()
         }
@@ -178,7 +178,7 @@ async function createAcademyWithAdmin({ academyName, ownerName, ownerEmail, owne
         id: crypto.randomUUID(),
         name: String(ownerName).trim(),
         email: cleanEmail,
-        password_hash: hashPassword(cleanPassword),
+        password_hash: await hashPasswordAsync(cleanPassword),
         role: 'admin',
         academy_id: academyId,
         created_at: now
@@ -204,7 +204,7 @@ async function upsertAcademyAdmin({ academyId, name, email, password }) {
       single: true,
       body: {
         name: String(name || existing.name).trim(),
-        password_hash: hashPassword(cleanPass),
+        password_hash: await hashPasswordAsync(cleanPass),
         role: 'admin',
         academy_id: academyId || existing.academyId
       }
@@ -218,7 +218,7 @@ async function upsertAcademyAdmin({ academyId, name, email, password }) {
       id: crypto.randomUUID(),
       name: String(name).trim(),
       email: cleanEmail,
-      password_hash: hashPassword(cleanPass),
+      password_hash: await hashPasswordAsync(cleanPass),
       role: 'admin',
       academy_id: academyId,
       created_at: new Date().toISOString()
@@ -325,7 +325,7 @@ async function insertMemberWithLogin(academyId, data, gestorId) {
         id: crypto.randomUUID(),
         name: data.name,
         email: cleanEmail,
-        password_hash: hashPassword(senha),
+        password_hash: await hashPasswordAsync(senha),
         role: 'aluno',
         academy_id: academyId,
         member_id: memberId,
@@ -412,7 +412,7 @@ async function updateMember(id, data, gestorId) {
     if (cleanPass.length < SENHA_MIN) {
       throw erroValidacao(`A nova senha deve ter no mínimo ${SENHA_MIN} caracteres.`);
     }
-    userPatch.password_hash = hashPassword(cleanPass);
+    userPatch.password_hash = await hashPasswordAsync(cleanPass);
   }
 
   let linkedUser = null;
