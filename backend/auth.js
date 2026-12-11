@@ -41,25 +41,59 @@ const JWT_SECRET = resolveJwtSecret();
 const DEFAULT_EXP_SECONDS = 24 * 60 * 60; // 24 horas
 
 // ── REVOGAÇÃO DE TOKENS (logout real) ─────────────────────────────────────
-// Denylist em memória: jti -> exp (segundos). A entrada some quando o token expiraria de qualquer forma.
-// Limitação conhecida: some ao reiniciar o processo e não é compartilhada entre instâncias.
-// Limite de tamanho: ao encher, primeiro descarta as vencidas; se ainda assim cheio, solta a mais antiga
-// inserida (a primeira do Map). Soltar uma entrada ainda válida não pode "desrevogar" o token dela: por isso
-// a validade dela vira uma MARCA D'ÁGUA (fail-closed): todo token com exp <= marca é recusado, pois sua
-// revogação deixou de ser verificável. Custo: sessões mais antigas que a entrada solta precisam logar de novo.
-// A marca vence sozinha (token com exp no passado já é recusado por expirar). Evita crescimento sem fim da memória.
+// Denylist em memória, particionada por USUÁRIO (sub = userId do token): sub -> jti -> exp (segundos).
+// A entrada some quando o token expiraria de qualquer forma. Limitação conhecida: some ao reiniciar o
+// processo e não é compartilhada entre instâncias.
+// Regra de ouro: a revogação NUNCA pode ter efeito sobre outro usuário. Por isso:
+//  - cada usuário tem uma cota (MAX_REVOKED_POR_USUARIO): quem faz login+logout sem parar enche só a dele;
+//  - cota cheia: descarta as vencidas dele; se ainda cheia, solta a mais antiga e grava uma MARCA D'ÁGUA
+//    DAQUELE usuário (tokens dele com exp <= marca são recusados, fail-closed): só ele precisa logar de novo;
+//  - teto global (MAX_REVOKED) sem espaço mesmo após expirar as vencidas: a revogação vira marca do próprio
+//    usuário que está saindo (nunca de terceiros); marcas também têm teto (MAX_MARCAS) e vencem sozinhas.
+// Não existe marca d'água global.
 const MAX_REVOKED = 50000;
-const revokedJti = new Map();
-let revokedAteExp = 0; // marca d'água em segundos (mesma unidade do exp do JWT)
+const MAX_REVOKED_POR_USUARIO = 100;
+const MAX_MARCAS = 10000;
+const revokedPorUsuario = new Map(); // sub -> Map(jti -> exp), em ordem de inserção
+const marcasUsuario = new Map(); // sub -> exp máximo (segundos) já não verificável
+let revokedTotal = 0;
+let ultimaPurgaGlobal = 0;
 
-function purgeRevoked(nowSec = Math.floor(Date.now() / 1000)) {
-  for (const [jti, exp] of revokedJti) if (exp <= nowSec) revokedJti.delete(jti);
+const nowSec = () => Math.floor(Date.now() / 1000);
+
+function subjectOf(payload) {
+  const s = payload.userId ?? payload.sub ?? payload.id;
+  return s === undefined || s === null ? '_sem-usuario' : String(s).slice(0, 128);
+}
+
+function purgeUsuario(sub, agora) {
+  const mine = revokedPorUsuario.get(sub);
+  if (!mine) return;
+  for (const [jti, exp] of mine) {
+    if (exp <= agora) { mine.delete(jti); revokedTotal -= 1; }
+  }
+  if (!mine.size) revokedPorUsuario.delete(sub);
+}
+
+function purgeRevoked(agora = nowSec()) {
+  for (const sub of [...revokedPorUsuario.keys()]) purgeUsuario(sub, agora);
+  for (const [sub, exp] of marcasUsuario) if (exp <= agora) marcasUsuario.delete(sub);
 }
 
 function revokedCount() {
-  return revokedJti.size;
+  return revokedTotal;
 }
-setInterval(purgeRevoked, 5 * 60 * 1000).unref();
+setInterval(() => purgeRevoked(), 5 * 60 * 1000).unref();
+
+// Marca d'água do usuário (só dele). false = não coube (mapa de marcas cheio de marcas vivas).
+function marcarUsuario(sub, exp, agora) {
+  if (!marcasUsuario.has(sub) && marcasUsuario.size >= MAX_MARCAS) {
+    for (const [s, e] of marcasUsuario) if (e <= agora) marcasUsuario.delete(s);
+    if (marcasUsuario.size >= MAX_MARCAS) return false;
+  }
+  marcasUsuario.set(sub, Math.max(marcasUsuario.get(sub) || 0, exp));
+  return true;
+}
 
 function base64UrlEncode(str) {
   return Buffer.from(str)
@@ -138,12 +172,13 @@ function verifyToken(token, secret = JWT_SECRET) {
     if (payload.exp && payload.exp < Math.floor(Date.now() / 1000)) {
       return null; // Token expirado
     }
-    if (payload.jti && revokedJti.has(payload.jti)) {
+    if (payload.jti && revokedPorUsuario.get(subjectOf(payload))?.has(payload.jti)) {
       return null; // Token revogado (logout)
     }
-    // Denylist saturada já soltou revogações com validade até esta marca: não dá para provar que este
-    // token não foi revogado, então é recusado (fail-closed).
-    if (revokedAteExp && payload.exp && payload.exp <= revokedAteExp) {
+    // Revogações DESTE usuário que não cabem mais na lista viram marca d'água só dele: não dá para provar que
+    // este token não foi revogado, então é recusado (fail-closed). Nunca afeta outros usuários.
+    const marca = marcasUsuario.get(subjectOf(payload));
+    if (marca && payload.exp && payload.exp <= marca) {
       return null;
     }
     return payload;
@@ -152,19 +187,36 @@ function verifyToken(token, secret = JWT_SECRET) {
   }
 }
 
-// Revoga o token (assinatura válida exigida). Devolve true se passou a constar na denylist.
+// Revoga o token (assinatura válida exigida). Devolve true se o token passou a ser recusado por causa desta
+// chamada; false se ele já era inválido/revogado ou se não coube nem como marca do usuário (caso extremo).
 function revokeToken(token) {
   const payload = verifyToken(token);
   if (!payload || !payload.jti) return false;
-  if (revokedJti.size >= MAX_REVOKED && !revokedJti.has(payload.jti)) {
-    purgeRevoked();
-    if (revokedJti.size >= MAX_REVOKED) {
-      const [jtiSolto, expSolto] = revokedJti.entries().next().value;
-      revokedAteExp = Math.max(revokedAteExp, expSolto);
-      revokedJti.delete(jtiSolto);
+  const agora = nowSec();
+  const sub = subjectOf(payload);
+  const exp = payload.exp || agora + DEFAULT_EXP_SECONDS;
+  let mine = revokedPorUsuario.get(sub);
+
+  if (mine && mine.size >= MAX_REVOKED_POR_USUARIO) {
+    purgeUsuario(sub, agora);
+    mine = revokedPorUsuario.get(sub);
+    if (mine && mine.size >= MAX_REVOKED_POR_USUARIO) {
+      const [jtiSolto, expSolto] = mine.entries().next().value;
+      if (!marcarUsuario(sub, expSolto, agora)) return false; // sem como manter a revogação dela: não solta
+      mine.delete(jtiSolto);
+      revokedTotal -= 1;
     }
   }
-  revokedJti.set(payload.jti, payload.exp || Math.floor(Date.now() / 1000) + DEFAULT_EXP_SECONDS);
+
+  if (revokedTotal >= MAX_REVOKED) {
+    if (agora !== ultimaPurgaGlobal) { ultimaPurgaGlobal = agora; purgeRevoked(agora); } // no máx. 1 varredura por segundo
+    if (revokedTotal >= MAX_REVOKED) return marcarUsuario(sub, exp, agora); // vale só para quem está saindo
+  }
+
+  mine = revokedPorUsuario.get(sub);
+  if (!mine) { mine = new Map(); revokedPorUsuario.set(sub, mine); }
+  mine.set(payload.jti, exp);
+  revokedTotal += 1;
   return true;
 }
 
@@ -175,6 +227,7 @@ module.exports = {
   purgeRevoked,
   revokedCount,
   MAX_REVOKED,
+  MAX_REVOKED_POR_USUARIO,
   passwordFingerprint,
   superadminFingerprint,
   resolveJwtSecret,
