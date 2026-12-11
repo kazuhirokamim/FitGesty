@@ -105,20 +105,26 @@ async function insertMemberWithLogin(academyId, data, gestorId) {
   });
 
   if (senha) {
-    await sbFetch('users', {
-      method: 'POST',
-      single: true,
-      body: {
-        id: crypto.randomUUID(),
-        name: data.name,
-        email: cleanEmail,
-        password_hash: await hashPasswordAsync(senha),
-        role: 'aluno',
-        academy_id: academyId,
-        member_id: memberId,
-        created_at: now
-      }
-    });
+    try {
+      await sbFetch('users', {
+        method: 'POST',
+        single: true,
+        body: {
+          id: crypto.randomUUID(),
+          name: data.name,
+          email: cleanEmail,
+          password_hash: await hashPasswordAsync(senha),
+          role: 'aluno',
+          academy_id: academyId,
+          member_id: memberId,
+          created_at: now
+        }
+      });
+    } catch (err) {
+      // Compensação: sem o login, o aluno ficaria órfão e o e-mail travaria a repetição com 409.
+      await sbFetch('members', { method: 'DELETE', query: `id=eq.${encodeURIComponent(memberId)}` }).catch(() => {});
+      throw err;
+    }
   }
 
   return mapMember(row);

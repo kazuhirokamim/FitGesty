@@ -125,3 +125,35 @@ test('item6 borda: telefone vazio e status/plano ausentes ou vazios usam os padr
   assert.equal(r.body.plan, 'Mensal');
 });
 
+// ── Item 7 ───────────────────────────────────────────────────────────────────
+// Se a criacao do usuario falha depois do membro, o membro e desfeito (compensacao).
+test('item7 erro: falha ao criar o login desfaz o aluno e a repeticao do cadastro funciona', async () => {
+  const gestor = await db.getUserByEmail(c.adminEmail);
+  const original = crypto.randomUUID;
+  let chamadas = 0;
+  // 1a chamada = id do membro; 2a = id do usuario: colide com um usuario existente (23505 no banco).
+  crypto.randomUUID = () => (++chamadas === 2 ? gestor.id : original.call(crypto));
+  let r;
+  try {
+    r = await postAluno({ ...base(10), password: 'senha-aluno-77' });
+  } finally {
+    crypto.randomUUID = original;
+  }
+  assert.ok(r.status >= 400, 'status ' + r.status);
+  const orfaos = (await db.getMembers(c.acad.id)).filter((m) => m.email === 'valida10@teste.com');
+  assert.deepEqual(orfaos, []);
+  const de_novo = await postAluno({ ...base(10), password: 'senha-aluno-77' });
+  assert.equal(de_novo.status, 201);
+});
+
+test('item7 feliz: cadastro com senha continua criando membro e login', async () => {
+  const r = await postAluno({ ...base(11), password: 'senha-aluno-77' });
+  assert.equal(r.status, 201);
+  assert.equal((await usuarioDoAluno(r.body.id)).role, 'aluno');
+});
+
+test('item7 borda: cadastro sem senha cria so o membro (sem login) e nao tenta compensar nada', async () => {
+  const r = await postAluno(base(12));
+  assert.equal(r.status, 201);
+  assert.equal(await usuarioDoAluno(r.body.id), null);
+});
