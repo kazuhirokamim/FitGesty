@@ -73,8 +73,8 @@ test('borda: nome, e-mail e senha continuam validados', () => {
   const { montarPayload } = carregarPainel();
   assert.equal(montarPayload(valores({ nome: 'A' }), original()).erro.campo, 'edAlunoNome');
   assert.equal(montarPayload(valores({ email: 'xx' }), original()).erro.campo, 'edAlunoEmail');
-  assert.equal(montarPayload(valores({ password: '12345' }), original()).erro.campo, 'edAlunoSenha');
-  assert.equal(montarPayload(valores({ password: '123456' }), original()).body.password, '123456');
+  assert.equal(montarPayload(valores({ password: '1234567' }), original()).erro.campo, 'edAlunoSenha');
+  assert.equal(montarPayload(valores({ password: '12345678' }), original()).body.password, '12345678');
 });
 
 test('consentimento: acessibilidade alterada exige a caixa; sem alteração não exige', () => {
@@ -97,12 +97,12 @@ test('consentimento: acessibilidade alterada exige a caixa; sem alteração não
   assert.equal(apaga.body.accessibilityNeeds, '');
 });
 
-test('painel: o formulário de cadastro não exige telefone e pede senha de 6 caracteres', () => {
+test('painel: o formulário de cadastro não exige telefone e pede senha de 8 caracteres (mínimo do servidor)', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'frontend', 'public', 'admin.html'), 'utf8');
   const fone = html.match(/<input[^>]*id="memPhone"[^>]*>/)[0];
   assert.doesNotMatch(fone, /\brequired\b/);
   const senha = html.match(/<input[^>]*id="memPassword"[^>]*>/)[0];
-  assert.match(senha, /minlength="6"/);
+  assert.match(senha, /minlength="8"/);
 });
 
 // ── servidor ───────────────────────────────────────────────────────────────

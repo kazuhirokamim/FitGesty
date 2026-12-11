@@ -130,8 +130,8 @@
     } else if (String(antes.phone || '').trim()) {
       return { erro: { campo: 'edAlunoFone', msg: 'O telefone já cadastrado não pode ficar em branco. Informe um telefone/WhatsApp válido com DDD (10 ou 11 dígitos).' } };
     }
-    if (password && password.length < 6) {
-      return { erro: { campo: 'edAlunoSenha', msg: 'A nova senha deve ter no mínimo 6 caracteres.' } };
+    if (password && password.length < 8) {
+      return { erro: { campo: 'edAlunoSenha', msg: 'A nova senha deve ter no mínimo 8 caracteres.' } };
     }
     var mudouAcess = acess !== acessAntes;
     if (acess && mudouAcess && v.accessibilityConsent !== true) {
@@ -226,7 +226,7 @@
       id: 'edAlunoSenha',
       label: 'Nova senha (opcional)',
       type: 'password',
-      help: 'Deixe em branco para manter. Mínimo de 6 caracteres.'
+      help: 'Deixe em branco para manter. Mínimo de 8 caracteres.'
     });
 
     var acoes = criarEl('div', 'fg-acoes');
