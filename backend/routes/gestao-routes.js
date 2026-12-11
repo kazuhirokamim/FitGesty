@@ -10,6 +10,7 @@
 const db = require('../db');
 const { LEAD_STATUSES } = require('../captacao-validation');
 const { STATUS, send, sendOperationError, parseBody } = require('../http-utils');
+const { PRECO_PLANO_MAX, DESPESA_MENSAL_MAX, valorEntre0e } = require('../limites-valores');
 
 async function handle({ req, res, pathname, method, searchParams, session, isDemo }) {
   const done = (status, payload) => { send(res, status, payload, {}, req); return true; };
@@ -121,9 +122,12 @@ async function handle({ req, res, pathname, method, searchParams, session, isDem
       return done(STATUS.BAD_REQUEST, { error: 'Envie de 1 a 10 planos, cada um com nome, preço e duração em dias.' });
     }
     const planoInvalido = payload.planos.find(p => !p || !String(p.nome || '').trim() || String(p.nome).length > 80
-      || !(Number(p.preco) >= 0) || !(Number(p.dias) >= 1 && Number(p.dias) <= 3650));
+      || !valorEntre0e(p.preco, PRECO_PLANO_MAX) || !(Number(p.dias) >= 1 && Number(p.dias) <= 3650));
     if (planoInvalido) {
-      return done(STATUS.BAD_REQUEST, { error: 'Cada plano precisa de nome (até 80 caracteres), preço (zero ou mais) e duração em dias (de 1 a 3650).' });
+      return done(STATUS.BAD_REQUEST, { error: 'Cada plano precisa de nome (até 80 caracteres), preço (de 0 a 100000) e duração em dias (de 1 a 3650).' });
+    }
+    if (payload.despesasMensais != null && !valorEntre0e(payload.despesasMensais, DESPESA_MENSAL_MAX)) {
+      return done(STATUS.BAD_REQUEST, { error: 'Despesas mensais precisam ser um valor de 0 a 10000000.' });
     }
     return done(STATUS.OK, await db.salvarFinanceiroConfig(academyId, payload));
   }

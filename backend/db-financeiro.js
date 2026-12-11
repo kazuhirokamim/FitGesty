@@ -5,6 +5,7 @@
 const { sbFetch, LOCAL_DB, orFallback, erroValidacao, diaLocal } = require('./db-core');
 const { getMembers, getMemberById } = require('./db-membros');
 const { montarCamposConsentimento } = require('./db-lgpd');
+const { PRECO_PLANO_MAX, DESPESA_MENSAL_MAX, limitarValor } = require('./limites-valores');
 
 // ── DESPESAS INDIVIDUAIS POR MÊS & DRE 6 MESES REAIS ──────────────────────
 function getUltimos6MesesKeys() {
@@ -39,6 +40,7 @@ async function inserirDespesa(academyId, { mesReferencia, categoria, descricao, 
 
   if (!desc) throw erroValidacao('Informe a descrição da despesa (ex: Conta de Luz).');
   if (!Number.isFinite(val) || val <= 0) throw erroValidacao('Informe um valor maior que zero.');
+  if (val > DESPESA_MENSAL_MAX) throw erroValidacao('Valor da despesa acima do limite permitido.');
 
   return sbFetch('despesas', {
     method: 'POST',
@@ -69,7 +71,7 @@ function normalizarPlanos(lista, cfgLegacy = {}) {
       .map((p, idx) => ({
         id: String(p.id || `plano_${idx}_${Date.now()}`),
         nome: String(p.nome || '').trim(),
-        preco: Math.max(0, Number(p.preco) || 0),
+        preco: limitarValor(p.preco, PRECO_PLANO_MAX),
         dias: Math.min(3650, Math.max(1, Math.round(Number(p.dias) || 30)))
       }))
       .filter(p => p.nome.length > 0);
@@ -275,7 +277,7 @@ async function salvarFinanceiroConfig(academyId, data) {
 
   const body = {
     academy_id: academyId,
-    despesas_mensais: Math.max(0, Number(data.despesasMensais) || 0),
+    despesas_mensais: limitarValor(data.despesasMensais, DESPESA_MENSAL_MAX),
     preco_mensal: planosNovos[0]?.preco ?? 120,
     preco_estudante: planosNovos[1]?.preco ?? 90,
     preco_premium: planosNovos[2]?.preco ?? 180,
