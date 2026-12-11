@@ -20,13 +20,14 @@ function mapMember(row) {
   };
 }
 
-async function getMembers(academyId, query = '') {
+// somenteNome: a busca casa só pelo nome (perfil funcionário: e-mail/telefone não podem ser reconstruídos por tentativa).
+async function getMembers(academyId, query = '', { somenteNome = false } = {}) {
   if (!academyId || !String(academyId).trim()) return [];
   const filters = ['order=created_at.desc', `academy_id=eq.${encodeURIComponent(academyId)}`];
   const queryLimpa = String(query || '').replace(/[,()*]/g, '').trim();
   if (queryLimpa) {
     const q = encodeURIComponent(`*${queryLimpa}*`);
-    filters.push(`or=(name.ilike.${q},email.ilike.${q})`);
+    filters.push(somenteNome ? `name=ilike.${q}` : `or=(name.ilike.${q},email.ilike.${q})`);
   }
   const rows = await sbFetchPaginado('members', { query: filters.join('&') });
   return (rows || []).map(mapMember);

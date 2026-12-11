@@ -99,7 +99,8 @@ async function handle({ req, res, pathname, method, searchParams, session, isDem
 
   if (method === 'GET' && !id) {
     if (collection === 'members') {
-      const membros = await db.getMembers(academyId, searchParams.get('q') || '');
+      // Funcionário busca só por nome: a busca por e-mail serviria de oráculo para reconstruir o e-mail do aluno.
+      const membros = await db.getMembers(academyId, searchParams.get('q') || '', { somenteNome: !isAdmin });
       // LGPD (minimização): o funcionário opera com nome, plano, status e vencimento. E-mail, telefone e
       // necessidades de acessibilidade (dado sensível) ficam restritos ao gestor.
       return done(STATUS.OK, isAdmin ? membros : membros.map(CAMPOS_FUNCIONARIO_MEMBRO));
