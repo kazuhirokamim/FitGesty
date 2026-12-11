@@ -47,3 +47,12 @@ O teste `proteção` em `test/leads.test.js` proíbe que a LP e os chats iniciem
 
 - Não há contato automático novo: a proteção contra `mailto:` continua valendo e coberta por teste.
 - Próxima versão (exige TearForm): limpeza automática dos 12 meses, aviso de leads vencidos no painel e, se o fundador quiser, um e-mail dedicado de privacidade no lugar do pessoal.
+
+## Nota de revisão (10/12/2026): a purga inclui "novo" e "em_contato"
+
+A revisão em 4 lanes do HEAD `d0dcdf0` apontou que a purga de 12 meses ignorava leads parados em `novo` e `em_contato`, embora a LP (`index.html`), a página de privacidade (`privacidade.html`) e os dois chats (`lead-bot.js`, `lead-bot-aluno.js`) prometam exclusão em 12 meses para quem não virou cliente. Decisão do maestro, que prevalece sobre o trecho "novo, em_contato e matriculado ficam" da versão original:
+
+- A purga (`scripts/purgar-retencao.js` e `purgarRetencao` em `backend/db-lgpd.js`) passa a apagar, nas duas tabelas de lead, os status `novo`, `em_contato`, `aguardando_retorno` e `descartado` criados há mais de 12 meses.
+- Só `matriculado` (virou cliente) continua retido.
+- As tabelas de lead não têm coluna de atualização; "parado" significa criado há mais de 12 meses (`criado_em`). **Não há SQL novo.**
+- Trade-off aceito: um lead `em_contato` antigo e ainda ativo é apagado junto. Quem quiser mantê-lo precisa marcá-lo como `matriculado`.

@@ -62,10 +62,11 @@ test('erro: rótulo do status no superadmin não pode exibir sublinhado ("aguard
 const AGORA = new Date('2026-11-30T00:00:00.000Z');
 const registrosPorStatus = (criado_em) => LEAD_STATUSES.map((status) => ({ id: status, status, criado_em }));
 
-test('comportamento: com mais de 12 meses, só aguardando_retorno e descartado expiram, em leads de donos e de alunos', () => {
+// Contrato revisto em 10/12/2026 (ADR-014): so matriculado fica retido.
+test('comportamento: com mais de 12 meses, todo status menos matriculado expira, em leads de donos e de alunos', () => {
   for (const tabela of ['leads_demonstracao', 'leads_alunos']) {
     const expirados = selecionarExpirados(registrosPorStatus('2024-01-01T00:00:00Z'), AGORA, 12, STATUS_RETENCAO[tabela]);
-    assert.deepEqual(expirados.map((r) => r.id).sort(), ['aguardando_retorno', 'descartado'], tabela);
+    assert.deepEqual(expirados.map((r) => r.id).sort(), ['aguardando_retorno', 'descartado', 'em_contato', 'novo'], tabela);
   }
 });
 

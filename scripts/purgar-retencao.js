@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /*
-  Retenção LGPD (12 meses, ADR-014): apaga leads de donos e de alunos com status
-  aguardando_retorno ou descartado, e pedidos de privacidade concluídos ou descartados,
-  criados há mais de 12 meses. Sem --executar, apenas conta e imprime.
+  Retenção LGPD (12 meses, ADR-014): apaga leads de donos e de alunos que não viraram cliente
+  (novo, em_contato, aguardando_retorno ou descartado; matriculado fica) e pedidos de privacidade
+  concluídos, criados há mais de 12 meses. Sem --executar, apenas conta e imprime.
   Uso: node scripts/purgar-retencao.js [--executar]
   Requer SUPABASE_URL e SUPABASE_KEY (ou FITGESTY_LOCAL_DB=1).
 */

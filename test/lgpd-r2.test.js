@@ -73,7 +73,8 @@ const semear = (tabela, linhas) => Promise.all(linhas.map((l) => db.sbFetch(tabe
 const ids = (tabela) => db.sbFetch(tabela, { query: 'order=id.asc' }).then((rs) => (rs || []).map((r) => r.id));
 
 // ── L1: purga por status do ADR-014, nas duas tabelas de lead ─────────────
-test('L1 feliz: lead aguardando_retorno ou descartado com mais de 12 meses expira; os demais status e os recentes ficam', () => {
+// Contrato revisto em 10/12/2026 (ADR-014): novo e em_contato parados tambem expiram; so matriculado fica.
+test('L1 feliz: lead que nao virou cliente (novo, em_contato, aguardando_retorno, descartado) com mais de 12 meses expira; matriculado e os recentes ficam', () => {
   const regs = [
     { id: 'ar-velho', status: 'aguardando_retorno', criado_em: VELHO },
     { id: 'ds-velho', status: 'descartado', criado_em: VELHO },
@@ -83,7 +84,7 @@ test('L1 feliz: lead aguardando_retorno ou descartado com mais de 12 meses expir
     { id: 'matr-velho', status: 'matriculado', criado_em: VELHO }
   ];
   const expirados = lgpd.selecionarExpirados(regs, AGORA, 12, lgpd.STATUS_RETENCAO.leads_demonstracao);
-  assert.deepEqual(expirados.map((r) => r.id), ['ar-velho', 'ds-velho']);
+  assert.deepEqual(expirados.map((r) => r.id), ['ar-velho', 'ds-velho', 'novo-velho', 'contato-velho']);
   assert.deepEqual(lgpd.STATUS_RETENCAO.leads_alunos, lgpd.STATUS_RETENCAO.leads_demonstracao);
 });
 
@@ -96,14 +97,15 @@ test('L1 borda: pedidos de privacidade continuam expirando por concluido; padrã
   assert.deepEqual(lgpd.selecionarExpirados(regs, AGORA).map((r) => r.id), ['c']);
 });
 
-test('L1 integração: purgarRetencao conta e apaga leads (donos e alunos) aguardando_retorno vencidos, sem tocar nos demais', async () => {
+test('L1 integração: purgarRetencao conta e apaga leads (donos e alunos) vencidos que nao viraram cliente, sem tocar nos matriculados e recentes', async () => {
   const academia = await db.createAcademyWithAdmin({
     academyName: 'Academia R2 Purga', ownerName: 'Dona', ownerEmail: 'dona-r2@example.com',
     password: 'senha123', plan: 'Pro', cidade: 'Campo Grande', uf: 'MS'
   });
   await semear('leads_demonstracao', [
     { id: 'ld-ar', status: 'aguardando_retorno', criado_em: VELHO },
-    { id: 'ld-novo', status: 'novo', criado_em: VELHO }
+    { id: 'ld-novo', status: 'novo', criado_em: VELHO },
+    { id: 'ld-matr', status: 'matriculado', criado_em: VELHO }
   ]);
   await semear('leads_alunos', [
     { id: 'la-ar', academy_id: academia.id, status: 'aguardando_retorno', criado_em: VELHO },
@@ -111,11 +113,11 @@ test('L1 integração: purgarRetencao conta e apaga leads (donos e alunos) aguar
     { id: 'la-recente', academy_id: academia.id, status: 'aguardando_retorno', criado_em: RECENTE }
   ]);
   const seco = await lgpd.purgarRetencao({ executar: false, agora: AGORA });
-  assert.deepEqual(seco, { executado: false, leads: 3, pedidos: 0 });
+  assert.deepEqual(seco, { executado: false, leads: 4, pedidos: 0 });
   assert.equal((await ids('leads_alunos')).length, 3);
   const real = await lgpd.purgarRetencao({ executar: true, agora: AGORA });
-  assert.deepEqual(real, { executado: true, leads: 3, pedidos: 0 });
-  assert.deepEqual(await ids('leads_demonstracao'), ['ld-novo']);
+  assert.deepEqual(real, { executado: true, leads: 4, pedidos: 0 });
+  assert.deepEqual(await ids('leads_demonstracao'), ['ld-matr']);
   assert.deepEqual(await ids('leads_alunos'), ['la-recente']);
 });
 
@@ -151,7 +153,7 @@ test('L4 feliz: 250 vencidos saem em poucas requisições DELETE (lote), não um
 
 test('L4 borda: simulação não envia DELETE; tabela sem vencidos não envia DELETE', async () => {
   const tabelas = {
-    leads_demonstracao: [{ id: 'x', status: 'novo', criado_em: VELHO }],
+    leads_demonstracao: [{ id: 'x', status: 'matriculado', criado_em: VELHO }],
     leads_alunos: [{ id: 'y', status: 'aguardando_retorno', criado_em: VELHO }],
     pedidos_privacidade: []
   };

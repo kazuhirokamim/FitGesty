@@ -163,7 +163,7 @@ test('L5 integração: sem executar só conta; com executar apaga', async () => 
   gravarDb({
     leads_demonstracao: [
       { id: 'l1', status: 'descartado', criado_em: '2024-01-01T00:00:00Z' },
-      { id: 'l2', status: 'novo', criado_em: '2024-01-01T00:00:00Z' }
+      { id: 'l2', status: 'matriculado', criado_em: '2024-01-01T00:00:00Z' }
     ],
     pedidos_privacidade: [
       { id: 'p1', status: 'concluido', criado_em: '2024-01-01T00:00:00Z' },
