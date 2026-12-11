@@ -37,8 +37,8 @@ async function inserirDespesa(academyId, { mesReferencia, categoria, descricao, 
   const desc = String(descricao || '').trim();
   const val = Number(valor);
 
-  if (!desc) throw new Error('Informe a descrição da despesa (ex: Conta de Luz).');
-  if (!Number.isFinite(val) || val <= 0) throw new Error('Informe um valor maior que zero.');
+  if (!desc) throw erroValidacao('Informe a descrição da despesa (ex: Conta de Luz).');
+  if (!Number.isFinite(val) || val <= 0) throw erroValidacao('Informe um valor maior que zero.');
 
   return sbFetch('despesas', {
     method: 'POST',

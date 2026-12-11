@@ -8,7 +8,7 @@
 const crypto = require('node:crypto');
 const {
   SUPABASE_URL, SUPABASE_KEY, LOCAL_DB, TZ_APP, SENHA_MIN, upgradeLegacyPassword,
-  hashPassword, hashPasswordAsync, verifyPassword, sbFetch, isInvalidUuid, colAusente, orFallback
+  hashPassword, hashPasswordAsync, verifyPassword, sbFetch, isInvalidUuid, colAusente, orFallback, erroValidacao
 } = require('./db-core');
 const { getMembers, getMemberById } = require('./db-membros');
 const { insertMemberWithLogin, updateMember } = require('./db-membros-escrita');
@@ -293,7 +293,7 @@ async function getEquipamentos(academyId) {
 
 async function insertEquipamento(academyId, data) {
   const nome = String(data.name || '').trim();
-  if (!nome) throw new Error('Informe o nome do equipamento.');
+  if (!nome) throw erroValidacao('Informe o nome do equipamento.');
   const situacao = EQUIP_SITUACOES.includes(data.status) ? data.status : 'Operacional';
   const categoria = EQUIP_CATEGORIAS.includes(data.category) ? data.category : 'Outro';
   const quantidade = Math.max(1, Math.min(500, Math.round(Number(data.quantity) || 1)));
@@ -318,7 +318,7 @@ async function insertEquipamento(academyId, data) {
 async function updateEquipamento(academyId, id, data) {
   const patch = { updated_at: new Date().toISOString() };
   if (data.status !== undefined) {
-    if (!EQUIP_SITUACOES.includes(data.status)) throw new Error('Situação inválida.');
+    if (!EQUIP_SITUACOES.includes(data.status)) throw erroValidacao('Situação inválida.');
     patch.situacao = data.status;
   }
   if (data.quantity !== undefined) {

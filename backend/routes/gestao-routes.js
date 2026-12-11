@@ -17,6 +17,13 @@ async function handle({ req, res, pathname, method, searchParams, session, isDem
   const isAdmin = session.role === 'admin';
   const soGestor = () => done(STATUS.FORBIDDEN, { error: 'Acesso restrito ao gestor.' });
   const semAcademia = () => done(STATUS.FORBIDDEN, { error: 'Academia não vinculada à sessão.' });
+  // Erro de validação (db lança com .validation) devolve a mensagem específica; qualquer outro erro
+  // (banco/serviço) segue com a mensagem genérica, sem vazar detalhe.
+  const erroGestao = (err) => {
+    if (err && err.validation) return done(STATUS.BAD_REQUEST, { error: err.message });
+    sendOperationError(res, STATUS.BAD_REQUEST, err, req, 'gestao');
+    return true;
+  };
   const rotaDaGestao = /^\/api\/(dashboard|catraca\/(status|estatisticas)|equipamentos|financeiro|despesas|captacao\/alunos)(\/|$)/.test(pathname);
   if (!rotaDaGestao) return false;
 
@@ -68,7 +75,7 @@ async function handle({ req, res, pathname, method, searchParams, session, isDem
     try {
       return done(STATUS.CREATED, await db.insertEquipamento(academyId, payload));
     } catch (err) {
-      { sendOperationError(res, STATUS.BAD_REQUEST, err, req, 'gestao'); return true; }
+      return erroGestao(err);
     }
   }
 
@@ -81,7 +88,7 @@ async function handle({ req, res, pathname, method, searchParams, session, isDem
       // updateEquipamento filtra por id E academy_id: id de outra academia não casa nenhuma linha.
       return done(STATUS.OK, await db.updateEquipamento(academyId, equipMatch[1], payload));
     } catch (err) {
-      { sendOperationError(res, STATUS.BAD_REQUEST, err, req, 'gestao'); return true; }
+      return erroGestao(err);
     }
   }
 
@@ -136,7 +143,7 @@ async function handle({ req, res, pathname, method, searchParams, session, isDem
     try {
       return done(STATUS.CREATED, await db.inserirDespesa(academyId, payload));
     } catch (err) {
-      { sendOperationError(res, STATUS.BAD_REQUEST, err, req, 'gestao'); return true; }
+      return erroGestao(err);
     }
   }
 
