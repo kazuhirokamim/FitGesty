@@ -13,6 +13,7 @@
 */
 
 const { sbFetch, sbFetchPaginado, isInvalidUuid, orFallback, erroValidacao, LOCAL_DB } = require('./db-core');
+const { invalidarCachesPresenca } = require('./db-presenca');
 
 const enc = encodeURIComponent;
 const SEM_ACESSIBILIDADE = 'nenhuma informada';
@@ -78,13 +79,16 @@ async function apagarBiometriasDosUsuarios(usuarios) {
 
 // Lead do funil (leads_alunos) da mesma pessoa, na MESMA academia: casa pelo e-mail do aluno ou pelo
 // WhatsApp (só dígitos, 10 ou 11) igual ao telefone dele. A tabela não guarda o id do aluno.
-async function apagarLeadDoAluno(id) {
-  let membro = null;
+async function buscarMembro(id) {
   try {
-    membro = await sbFetch('members', { query: `id=eq.${enc(id)}&limit=1`, single: true });
+    return await sbFetch('members', { query: `id=eq.${enc(id)}&limit=1`, single: true });
   } catch (err) {
     if (!isInvalidUuid(err)) throw err;
+    return null;
   }
+}
+
+async function apagarLeadDoAluno(membro) {
   if (!membro || !membro.academy_id) return;
   const alvos = [];
   const email = String(membro.email || '').trim().toLowerCase();
@@ -95,17 +99,24 @@ async function apagarLeadDoAluno(id) {
   await apagarPorFiltro('leads_alunos', `academy_id=eq.${enc(membro.academy_id)}&or=(${alvos.join(',')})`);
 }
 
+// Os caches da catraca (estatísticas e status) guardam nome e acessos do aluno: ao excluir o titular a entrada
+// da academia dele é limpa (mesmo que a exclusão falhe no meio, pois parte dos dados já pode ter sumido).
 async function deleteMember(id) {
-  await apagarLeadDoAluno(id);
-  const usuarios = await sbFetch('users', { query: `member_id=eq.${enc(id)}` });
-  await apagarBiometriasDosUsuarios(usuarios);
-  await orFallback(sbFetch('treinos', { method: 'DELETE', query: `aluno_id=eq.${enc(id)}` }), null);
-  await orFallback(sbFetch('acessos', { method: 'DELETE', query: `aluno_id=eq.${enc(id)}` }), null);
-  await apagarPorFiltro('fichas_treino', `aluno_id=eq.${enc(id)}`);
-  // Reservas de equipamento em nome do aluno (id + nome do solicitante): dado pessoal sem finalidade após a exclusão.
-  await apagarPorFiltro('reservas_equipamentos', `solicitante_id=eq.${enc(id)}`);
-  await sbFetch('users', { method: 'DELETE', query: `member_id=eq.${enc(id)}` });
-  await sbFetch('members', { method: 'DELETE', query: `id=eq.${enc(id)}` });
+  const membro = await buscarMembro(id);
+  try {
+    await apagarLeadDoAluno(membro);
+    const usuarios = await sbFetch('users', { query: `member_id=eq.${enc(id)}` });
+    await apagarBiometriasDosUsuarios(usuarios);
+    await orFallback(sbFetch('treinos', { method: 'DELETE', query: `aluno_id=eq.${enc(id)}` }), null);
+    await orFallback(sbFetch('acessos', { method: 'DELETE', query: `aluno_id=eq.${enc(id)}` }), null);
+    await apagarPorFiltro('fichas_treino', `aluno_id=eq.${enc(id)}`);
+    // Reservas de equipamento em nome do aluno (id + nome do solicitante): dado pessoal sem finalidade após a exclusão.
+    await apagarPorFiltro('reservas_equipamentos', `solicitante_id=eq.${enc(id)}`);
+    await sbFetch('users', { method: 'DELETE', query: `member_id=eq.${enc(id)}` });
+    await sbFetch('members', { method: 'DELETE', query: `id=eq.${enc(id)}` });
+  } finally {
+    invalidarCachesPresenca(membro && membro.academy_id); // academia desconhecida: limpa tudo (falha fechada)
+  }
   return { id };
 }
 
@@ -127,6 +138,8 @@ async function deleteAcademy(id) {
     removidas = await sbFetch('academies', { method: 'DELETE', query: `id=eq.${enc(id)}` });
   } catch (err) {
     if (!isInvalidUuid(err)) throw err;
+  } finally {
+    invalidarCachesPresenca(id);
   }
   // Só confirma o que foi de fato apagado: academia inexistente (ou id inválido) devolve null (404 na rota).
   const apagou = Array.isArray(removidas) ? removidas.length > 0 : Boolean(removidas);
