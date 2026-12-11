@@ -73,8 +73,7 @@ async function handle({ req, res, pathname, method, session, isDemo }) {
       });
     }
 
-    const fnSaida = db.registrarSaidaCatraca || db.registrarPassagemCatraca;
-    const reg = await fnSaida({
+    const reg = await db.registrarSaidaCatraca({
       academyId: session.academyId,
       alunoId: member.id,
       alunoNome: member.name,

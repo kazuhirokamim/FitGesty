@@ -517,8 +517,7 @@ async function handleLoginVerify(req, res) {
         // Mesma regra do app (aluno-routes): plano vencido não registra presença. O login em si segue válido.
         presenca = { registrada: false, mensagem: 'Presença não registrada: seu plano está vencido. Procure a recepção.' };
       } else {
-        const fnPresenca = db.registrarPresencaBiometrica || db.registrarPassagemCatraca;
-        const r = await fnPresenca({ academyId: user.academyId, alunoId: member.id, alunoNome: member.name });
+        const r = await db.registrarPresencaBiometrica({ academyId: user.academyId, alunoId: member.id, alunoNome: member.name });
         const refHora = r.desde || r.data_hora || new Date().toISOString();
         const hora = new Date(refHora).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: db.TZ_APP });
         presenca = r.registrada !== false

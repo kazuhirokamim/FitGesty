@@ -45,8 +45,7 @@ async function handle({ req, res, pathname, method, searchParams, session, isDem
       });
     }
     if (!academyId) return semAcademia();
-    const fnStatus = db.getStatusCatraca || db.getStatusPresenca;
-    return done(STATUS.OK, await fnStatus(academyId));
+    return done(STATUS.OK, await db.getStatusPresenca(academyId));
   }
 
   if (pathname === '/api/catraca/estatisticas' && method === 'GET') {
