@@ -208,18 +208,21 @@ test('L5 feliz: contrast-check mantém o resultado (72 obrigatórios PASS, exit 
   assert.equal(r.stdout.split('\n').filter((l) => /^(REQ|INFO|VETADO)\s/.test(l)).length, 75);
 });
 
-test('L5 borda: o scanner de performance não vê laço aninhado de profundidade 3 no arquivo', () => {
-  const scanner = path.join(os.homedir(), '.tear', '.agents', 'scripts', 'lane-scanners.js');
-  if (!fs.existsSync(scanner)) return;
+// O scanner vive fora do repositório (~/.tear). Sem ele o teste NÃO passa em silêncio: aparece como "skipped"
+// com o motivo explícito, em vez de retornar sem asserir.
+const SCANNER = path.join(os.homedir(), '.tear', '.agents', 'scripts', 'lane-scanners.js');
+const SKIP_SCANNER = fs.existsSync(SCANNER) ? false : `scanner de lanes ausente (${SCANNER}): dependência externa ao repositório`;
+
+test('L5 borda: o scanner de performance não vê laço aninhado de profundidade 3 no arquivo', { skip: SKIP_SCANNER }, () => {
+  const scanner = SCANNER;
   const { scanPerformance } = require(scanner);
   const src = ler('scripts/contrast-check.js');
   const diff = `+++ b/scripts/contrast-check.js\n${src.split('\n').map((l) => `+${l}`).join('\n')}\n`;
   assert.deepEqual(scanPerformance(diff).findings, []);
 });
 
-test('L5 erro: o scanner continua detectando 3 laços aninhados (a regra não foi enfraquecida)', () => {
-  const scanner = path.join(os.homedir(), '.tear', '.agents', 'scripts', 'lane-scanners.js');
-  if (!fs.existsSync(scanner)) return;
+test('L5 erro: o scanner continua detectando 3 laços aninhados (a regra não foi enfraquecida)', { skip: SKIP_SCANNER }, () => {
+  const scanner = SCANNER;
   const { scanPerformance } = require(scanner);
   const ruim = '+++ b/x.js\n+for (const a of A) {\n+  for (const b of B) {\n+    for (const c of C) { f(a, b, c); }\n+  }\n+}\n';
   assert.equal(scanPerformance(ruim).pass, false);
