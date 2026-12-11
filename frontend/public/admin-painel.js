@@ -61,6 +61,8 @@ function renderCatraca(status = {}, stats = {}) {
     ? Number(status.saidasHoje)
     : historico.filter(h => h.tipo === 'SAIDA').length;
   const totalAcessos = Number(stats.totalAcessos || entradas);
+  // Contagem que bateu no teto de páginas do servidor (stats.truncado): mostra "N+" em vez de um número que parece exato.
+  const totalAcessosTxt = stats.truncado ? `${totalAcessos}+` : totalAcessos;
 
   setTxt('navBadgePresentes', presentes);
   setTxt('metric-recursos', presentes);
@@ -69,9 +71,9 @@ function renderCatraca(status = {}, stats = {}) {
   setTxt('kpiCatracaPresentesSub', presentes > 0 ? `${presentes} aluno(s) treinando agora` : 'Treinando agora');
   setTxt('kpiCatracaEntradas', entradas);
   setTxt('kpiCatracaSaidas', saidas);
-  setTxt('kpiAcessosMes', totalAcessos);
-  setTxt('heatmap-status-badge', `${totalAcessos} acessos`);
-  setTxt('heatmapTotalFoot', `${totalAcessos} acessos registrados`);
+  setTxt('kpiAcessosMes', totalAcessosTxt);
+  setTxt('heatmap-status-badge', `${totalAcessosTxt} acessos`);
+  setTxt('heatmapTotalFoot', `${totalAcessosTxt} acessos registrados`);
 
   renderHeatmapMovimento(stats, historico);
 
@@ -206,7 +208,7 @@ async function carregarTudoUmaVez() {
       reqAdmin('/api/financeiro').catch(() => ({})),
       reqAdmin('/api/despesas').catch(() => []),
       reqAdmin('/api/catraca/status').catch(() => ({})),
-      reqAdmin('/api/catraca/estatisticas').catch(() => ({})),
+      estatisticasCatraca(0),
       reqAdmin('/api/announcements').catch(() => [])
     ]);
 
@@ -224,6 +226,7 @@ async function carregarTudoUmaVez() {
     renderEquipamentos();
     renderFinanceiro(financeiro);
     renderTabelaDespesas();
+    ultimoStatusCatraca = catracaStatus;
     renderCatraca(catracaStatus, catracaStats);
     renderAvisos(Array.isArray(avisos) ? avisos : []);
     if (window.FGAdminCaptacao && typeof window.FGAdminCaptacao.load === 'function') {
@@ -289,6 +292,40 @@ function initAdminPainel() {
   window.addEventListener('beforeunload', () => syncCatracaAutoRefresh(''));
 }
 
+// Estatísticas da catraca (heatmap, ranking, total de acessos) custam várias consultas no servidor e mudam
+// devagar: busca no carregamento (carregarTudo, que só roda no boot e depois de ações do usuário), ao abrir uma
+// view que as mostra (se os dados têm mais de 1 min) e, com a view da catraca aberta, a cada ~5 min. O status (presentes agora) segue a cada 30 s. Falha mantém os últimos dados
+// e só tenta de novo no próximo intervalo (sem martelar o servidor).
+const ESTATISTICAS_CATRACA_TTL_MS = 5 * 60 * 1000;
+const ESTATISTICAS_CATRACA_ABERTURA_MS = 60 * 1000;
+const VIEWS_ESTATISTICAS_CATRACA = ['view-catraca', 'view-resultados'];
+const estatCatraca = { dados: null, tentativaEm: 0, emCurso: null };
+let ultimoStatusCatraca = null;
+
+function estatisticasCatraca(maxIdadeMs = ESTATISTICAS_CATRACA_TTL_MS) {
+  if (estatCatraca.emCurso) return estatCatraca.emCurso;
+  if (estatCatraca.tentativaEm && Date.now() - estatCatraca.tentativaEm < maxIdadeMs) {
+    return Promise.resolve(estatCatraca.dados || {});
+  }
+  const busca = Promise.resolve(reqAdmin('/api/catraca/estatisticas'))
+    .then((dados) => { if (dados && typeof dados === 'object') estatCatraca.dados = dados; })
+    .catch(() => {})
+    .then(() => {
+      estatCatraca.tentativaEm = Date.now();
+      estatCatraca.emCurso = null;
+      return estatCatraca.dados || {};
+    });
+  estatCatraca.emCurso = busca;
+  return busca;
+}
+
+async function atualizarEstatisticasAoAbrir(viewId) {
+  if (!VIEWS_ESTATISTICAS_CATRACA.includes(viewId) || document.visibilityState !== 'visible') return;
+  const antes = estatCatraca.dados;
+  const stats = await estatisticasCatraca(ESTATISTICAS_CATRACA_ABERTURA_MS);
+  if (estatCatraca.dados !== antes && ultimoStatusCatraca) renderCatraca(ultimoStatusCatraca, stats);
+}
+
 let catracaRefreshTimerId = null;
 async function atualizarCatracaAgora() {
   if (document.visibilityState !== 'visible') return;
@@ -297,13 +334,17 @@ async function atualizarCatracaAgora() {
   try {
     const [catracaStatus, catracaStats] = await Promise.all([
       reqAdmin('/api/catraca/status').catch(() => null),
-      reqAdmin('/api/catraca/estatisticas').catch(() => null)
+      estatisticasCatraca()
     ]);
-    if (catracaStatus) renderCatraca(catracaStatus, catracaStats || {});
+    if (catracaStatus) {
+      ultimoStatusCatraca = catracaStatus;
+      renderCatraca(catracaStatus, catracaStats || {});
+    }
   } catch (_) {}
 }
 
 function syncCatracaAutoRefresh(viewId) {
+  if (viewId) atualizarEstatisticasAoAbrir(viewId).catch(() => {});
   if (catracaRefreshTimerId) {
     clearInterval(catracaRefreshTimerId);
     catracaRefreshTimerId = null;

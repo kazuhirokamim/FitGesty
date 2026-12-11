@@ -2,7 +2,7 @@
   Presença & catraca (isolada por academia): entradas, saídas, status e estatísticas.
 */
 
-const { sbFetch, sbFetchPaginado, TZ_APP, JANELA_PRESENCA_MS, diaLocal } = require('./db-core');
+const { sbFetch, sbFetchPaginadoInfo, TZ_APP, JANELA_PRESENCA_MS, diaLocal } = require('./db-core');
 const { getMembers } = require('./db-membros');
 
 const MAX_PAGINAS_CATRACA = 20;
@@ -136,18 +136,48 @@ async function getStatusPresenca(academyId) {
 }
 
 // ── ESTATÍSTICAS DE CATRACA & HEATMAP REAL ────────────────────────────────
-async function getEstatisticasCatraca(academyId) {
-  const [members, acessos] = await Promise.all([
+// O painel mostra "Acessos registrados ... no mês", o movimento da semana (heatmap) e o ranking por aluno:
+// uma janela de 30 dias cobre os três. Só as 3 colunas usadas e só ENTRADAs, em páginas de 1000 (teto de
+// 20 páginas = 20.000 entradas; acima disso a resposta vem com truncado: true, sem corte silencioso).
+const JANELA_ESTATISTICAS_DIAS = 30;
+const TTL_ESTATISTICAS_MS = 60 * 1000;
+const MAX_ACADEMIAS_CACHE = 200;
+
+// Cache em memória por academia (guarda só o resultado pronto, não as linhas). Guarda a promessa, então
+// chamadas simultâneas compartilham UMA busca. Falha não fica em cache. Tamanho limitado (descarta a mais antiga).
+const cacheEstatisticas = new Map();
+
+function limparCacheEstatisticas() { cacheEstatisticas.clear(); }
+function tamanhoCacheEstatisticas() { return cacheEstatisticas.size; }
+
+function getEstatisticasCatraca(academyId) {
+  const agora = Date.now();
+  const chave = String(academyId);
+  const hit = cacheEstatisticas.get(chave);
+  if (hit && hit.expira > agora) return hit.promessa;
+
+  const promessa = calcularEstatisticasCatraca(academyId);
+  const entrada = { expira: agora + TTL_ESTATISTICAS_MS, promessa };
+  cacheEstatisticas.delete(chave);
+  for (const [k, v] of cacheEstatisticas) if (v.expira <= agora) cacheEstatisticas.delete(k);
+  while (cacheEstatisticas.size >= MAX_ACADEMIAS_CACHE) cacheEstatisticas.delete(cacheEstatisticas.keys().next().value);
+  cacheEstatisticas.set(chave, entrada);
+  promessa.catch(() => { if (cacheEstatisticas.get(chave) === entrada) cacheEstatisticas.delete(chave); });
+  return promessa;
+}
+
+async function calcularEstatisticasCatraca(academyId) {
+  const desde = new Date(Date.now() - JANELA_ESTATISTICAS_DIAS * 24 * 60 * 60 * 1000).toISOString();
+  const [members, { rows: acessos, truncado }] = await Promise.all([
     getMembers(academyId),
-    // Só ENTRADAs (é o que o heatmap e o ranking usam), da mais recente para a mais antiga, paginadas de 1000 em
-    // 1000 (antes: corte silencioso em 1500 linhas). Teto de 20 páginas (20.000 entradas) para o custo ter limite.
-    sbFetchPaginado('acessos', {
-      query: `academy_id=eq.${encodeURIComponent(academyId)}&tipo=eq.ENTRADA&order=data_hora.desc,id.desc`,
+    sbFetchPaginadoInfo('acessos', {
+      query: `select=aluno_id,aluno_nome,data_hora&academy_id=eq.${encodeURIComponent(academyId)}&tipo=eq.ENTRADA`
+        + `&data_hora=gte.${encodeURIComponent(desde)}&order=data_hora.desc,id.desc`,
       maxPaginas: MAX_PAGINAS_CATRACA
     })
   ]);
 
-  const entradas = (acessos || []).filter(a => a.tipo === 'ENTRADA');
+  const entradas = acessos || [];
   const totalAlunos = members.length;
 
   const diasMap = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
@@ -190,6 +220,8 @@ async function getEstatisticasCatraca(academyId) {
 
   return {
     totalAcessos: entradas.length,
+    truncado,
+    janelaDias: JANELA_ESTATISTICAS_DIAS,
     totalAlunos,
     mediaAcessosPorAluno: totalAlunos > 0 ? Number((entradas.length / totalAlunos).toFixed(1)) : 0,
     grid,
@@ -205,5 +237,7 @@ module.exports = {
   registrarPresencaBiometrica,
   registrarSaidaCatraca,
   getStatusPresenca,
-  getEstatisticasCatraca
+  getEstatisticasCatraca,
+  limparCacheEstatisticas,
+  tamanhoCacheEstatisticas
 };

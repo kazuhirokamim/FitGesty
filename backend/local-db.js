@@ -6,7 +6,7 @@
 
   Formato do arquivo: { "<tabela>": [ {linha}, ... ], "__seq": { "<tabela>": N } }
 
-  Operadores suportados: col=eq.v, col=ilike.v (curinga *), or=(c.op.v,...),
+  Operadores suportados: col=eq.v, col=ilike.v (curinga *), col=gte|gt|lte|lt.v, or=(c.op.v,...),
   order=col.desc,col2.asc, limit=N. select= é aceito e ignorado (devolve todas
   as colunas). Qualquer outro operador falha com erro claro, para nunca devolver
   um resultado errado em silêncio.
@@ -88,7 +88,21 @@ function buildCondition(col, opAndValue) {
     const re = ilikeToRegex(value);
     return (row) => row[col] != null && re.test(String(row[col]));
   }
+  if (COMPARACOES[op]) {
+    const cmp = COMPARACOES[op];
+    return (row) => row[col] != null && cmp(compararValores(row[col], value));
+  }
   throw unsupported(op);
+}
+
+// gte/gt/lte/lt: instantes ISO comparam como datas; o resto, como número (se ambos forem) ou texto.
+const COMPARACOES = { gte: (c) => c >= 0, gt: (c) => c > 0, lte: (c) => c <= 0, lt: (c) => c < 0 };
+function compararValores(a, b) {
+  const ta = typeof a === 'string' ? Date.parse(a) : NaN;
+  const tb = Date.parse(b);
+  if (Number.isFinite(ta) && Number.isFinite(tb) && /\d{4}-\d{2}-\d{2}/.test(b)) return ta - tb;
+  if (typeof a === 'number' && b.trim() !== '' && Number.isFinite(Number(b))) return a - Number(b);
+  return String(a) < b ? -1 : String(a) > b ? 1 : 0;
 }
 
 function parseOr(value) {

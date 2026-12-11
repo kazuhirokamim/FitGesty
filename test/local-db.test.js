@@ -205,7 +205,8 @@ test('id duplicado no POST gera erro 409 (23505), como a chave primária', async
 });
 
 test('operador PostgREST não suportado falha em vez de ignorar o filtro', async () => {
-  await assert.rejects(() => localFetch('users', { query: 'id=gte.5' }), /operador/i);
+  // gte/gt/lte/lt passaram a ser suportados (janela de datas das estatisticas); o resto continua falhando.
+  await assert.rejects(() => localFetch('users', { query: 'id=in.(5,6)' }), /operador/i);
   await assert.rejects(() => localFetch('users', { query: 'id=neq.5' }), /operador/i);
 });
 

@@ -216,16 +216,22 @@ function diaLocal(iso) {
 // (limit+offset) até a página vir menor que o tamanho pedido ou o teto de páginas.
 // Custo: 1 requisição por 1000 linhas (ex.: 3500 alunos = 4 idas). Teto: maxPaginas*pageSize linhas.
 // O banco local (LOCAL_DB) não tem offset e não trunca: uma única consulta.
-async function sbFetchPaginado(table, { query = '', pageSize = 1000, maxPaginas = 100 } = {}) {
-  if (LOCAL_DB) return (await sbFetch(table, { query })) || [];
-  const todas = [];
+// sbFetchPaginadoInfo devolve também truncado: true quando o teto de páginas foi atingido com a última
+// página cheia (pode haver mais linhas); sbFetchPaginado devolve só as linhas.
+async function sbFetchPaginadoInfo(table, { query = '', pageSize = 1000, maxPaginas = 100 } = {}) {
+  if (LOCAL_DB) return { rows: (await sbFetch(table, { query })) || [], truncado: false };
+  const rows = [];
   for (let pagina = 0; pagina < maxPaginas; pagina++) {
     const q = `${query}${query ? '&' : ''}limit=${pageSize}&offset=${pagina * pageSize}`;
-    const rows = (await sbFetch(table, { query: q })) || [];
-    for (const r of rows) todas.push(r);
-    if (rows.length < pageSize) break;
+    const lote = (await sbFetch(table, { query: q })) || [];
+    for (const r of lote) rows.push(r);
+    if (lote.length < pageSize) return { rows, truncado: false };
   }
-  return todas;
+  return { rows, truncado: maxPaginas > 0 };
+}
+
+async function sbFetchPaginado(table, opcoes = {}) {
+  return (await sbFetchPaginadoInfo(table, opcoes)).rows;
 }
 
 module.exports = {
@@ -244,6 +250,7 @@ module.exports = {
   verifyPasswordAsync,
   sbFetch,
   sbFetchPaginado,
+  sbFetchPaginadoInfo,
   isMissingTable,
   isInvalidUuid,
   colAusente,

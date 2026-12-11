@@ -9,10 +9,11 @@ process.env.APP_TZ = 'America/Sao_Paulo';
 
 const { test, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
-const { getEstatisticasCatraca } = require('../backend/db-presenca');
+const { getEstatisticasCatraca, limparCacheEstatisticas } = require('../backend/db-presenca');
 
 let tabelas; let chamadas;
 beforeEach(() => {
+  limparCacheEstatisticas(); // cada teste parte de cache vazio (o resultado agora fica 60 s em memoria)
   tabelas = { members: [{ id: 'a1', academy_id: 'ac', name: 'Ana', status: 'ATIVO' }] };
   chamadas = [];
   global.fetch = async (url) => {
