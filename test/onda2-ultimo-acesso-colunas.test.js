@@ -30,6 +30,8 @@ beforeEach(() => {
       const set = new Set(emLista.slice(4, -1).split(','));
       rows = rows.filter((r) => set.has(r.aluno_id));
     }
+    const gte = p.get('data_hora');
+    if (gte && gte.startsWith('gte.')) rows = rows.filter((r) => r.data_hora >= gte.slice(4)); // janela de data (Onda 5)
     const limit = Math.min(Number(p.get('limit') || 1000), 1000);
     const offset = Number(p.get('offset') || 0);
     return { ok: true, status: 200, text: async () => JSON.stringify(rows.slice(offset, offset + limit)) };
@@ -50,12 +52,13 @@ test('feliz: consulta de acessos pede so aluno_id e data_hora e filtra pelos ati
 
 test('ponto cego: ultimo acesso alem das 50.000 linhas da academia e achado porque so ativos entram na busca', async () => {
   tabelas.members = [
-    { id: 'raro', academy_id: 'ac', name: 'R', status: 'ATIVO', plan: 'Mensal', created_at: dias(2) }
+    { id: 'raro', academy_id: 'ac', name: 'R', status: 'ATIVO', plan: 'Mensal', created_at: dias(100) }
   ];
+  // 60.000 acessos de um inativo, todos MAIS RECENTES que o do aluno ativo (que veio ha 8 dias, dentro da janela de 10).
   const ruido = Array.from({ length: 60000 }, (_, i) => ({ id: 99999 - i, aluno_id: 'inativo-x', tipo: 'ENTRADA', data_hora: dias(0.0001 * (i + 1)) }));
-  tabelas.acessos = [...ruido, { id: 1, aluno_id: 'raro', tipo: 'ENTRADA', data_hora: dias(40) }];
+  tabelas.acessos = [...ruido, { id: 1, aluno_id: 'raro', tipo: 'ENTRADA', data_hora: dias(8) }];
   const r = await getFinanceiroResumo('ac');
-  assert.equal(r.churnSilencioso, 1, 'o acesso de 40 dias atras precisa ser visto (nao cair no fallback do cadastro de 2 dias)');
+  assert.equal(r.churnSilencioso, 0, 'o acesso de 8 dias atras precisa ser visto (senao cairia no fallback do cadastro de 100 dias e viraria churn)');
 });
 
 test('borda: mais de 100 ativos sao buscados em lotes de ate 100 ids e todos recebem o ultimo acesso', async () => {

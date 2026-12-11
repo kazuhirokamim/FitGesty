@@ -81,21 +81,22 @@ function normalizarPlanos(lista, cfgLegacy = {}) {
   ];
 }
 
-// Último acesso por aluno ativo: varre ENTRADAs da mais recente para a mais antiga, em páginas
-// de 1000, e para quando todos os ativos têm um acesso ou o histórico acaba.
-// Só as colunas aluno_id/data_hora e só os alunos ativos (aluno_id=in.(...), em lotes de 100 ids):
-// acessos de inativos não ocupam o teto de 50 páginas por lote (50.000 linhas), então o ponto cego
-// de quem tem o último acesso além das 50.000 linhas da academia inteira deixa de existir na prática.
-// Quem ainda passar do teto do lote cai no fallback (data de cadastro).
+// Último acesso por aluno ativo, só dentro da JANELA da regra de negócio: o churn silencioso pergunta
+// "este ativo teve acesso nos últimos 10 dias?" (ver getFinanceiroResumo), então acessos mais velhos não
+// mudam a resposta e nem são lidos (data_hora=gte.<corte>). Varre ENTRADAs da mais recente para a mais
+// antiga em páginas de 1000 e para quando todos os ativos têm um acesso ou a janela acaba.
+// Só as colunas aluno_id/data_hora e só os alunos ativos (aluno_id=in.(...), em lotes de 100 ids): acessos de
+// inativos não ocupam o teto de 50 páginas por lote. Quem não tem acesso na janela cai no fallback (cadastro).
+const DIAS_CHURN_SILENCIOSO = 10;
 const PAGINA_ACESSOS = 1000;
 const MAX_PAGINAS_ACESSOS = 50;
 const IDS_POR_LOTE_ACESSOS = 100;
 const LOTES_EM_PARALELO = 3;
+const MAX_PAGINAS_POR_RODADA = 5;
 
-const LOTE_PAGINAS = 5;
-
-// Busca em lotes de 5 páginas em paralelo; as páginas de cada lote são processadas em ordem,
-// então o resultado é idêntico ao da varredura serial.
+// Páginas em rodadas de tamanho crescente (1, 2, 3, 4, 5, 5...): se a primeira página já resolve (o caso comum
+// com a janela), é UMA requisição por lote; só histórico grande abre paralelismo. As páginas de cada rodada
+// são processadas em ordem, então o resultado é idêntico ao da varredura serial.
 async function varrerAcessos(fetcher, base, ids, ultimo) {
   const faltam = new Set(ids);
   const absorve = (rows) => {
@@ -106,33 +107,38 @@ async function varrerAcessos(fetcher, base, ids, ultimo) {
       }
     }
   };
-  for (let ini = 0; ini < MAX_PAGINAS_ACESSOS && faltam.size > 0; ini += LOTE_PAGINAS) {
-    const fim = Math.min(ini + LOTE_PAGINAS, MAX_PAGINAS_ACESSOS);
+  let ini = 0;
+  let tamanho = 1;
+  while (ini < MAX_PAGINAS_ACESSOS && faltam.size > 0) {
+    const fim = Math.min(ini + tamanho, MAX_PAGINAS_ACESSOS);
     const requisicoes = [];
     for (let p = ini; p < fim; p++) {
       requisicoes.push(fetcher('acessos', { query: `${base}&limit=${PAGINA_ACESSOS}&offset=${p * PAGINA_ACESSOS}` }));
     }
-    const lote = await Promise.all(requisicoes);
+    const rodada = await Promise.all(requisicoes);
     let acabou = false;
-    for (const r of lote) {
+    for (const r of rodada) {
       const rows = r || [];
       absorve(rows);
       if (rows.length < PAGINA_ACESSOS) { acabou = true; break; }
       if (faltam.size === 0) break;
     }
     if (acabou) break;
+    ini = fim;
+    tamanho = Math.min(tamanho + 1, MAX_PAGINAS_POR_RODADA);
   }
 }
 
-async function ultimoAcessoDosAtivos(academyId, idsAtivos, { fetcher = sbFetch, local = LOCAL_DB } = {}) {
+async function ultimoAcessoDosAtivos(academyId, idsAtivos, { fetcher = sbFetch, local = LOCAL_DB, janelaDias = DIAS_CHURN_SILENCIOSO } = {}) {
   const ultimo = new Map();
   const ids = [...new Set(idsAtivos)];
   if (ids.length === 0) return ultimo;
+  const corte = new Date(Date.now() - janelaDias * 24 * 60 * 60 * 1000).toISOString();
   const comum = `academy_id=eq.${encodeURIComponent(academyId)}&tipo=eq.ENTRADA&order=data_hora.desc,id.desc`;
   if (local) {
-    // Banco local (arquivo JSON): sem rede nem paginação, e sem o operador "in".
+    // Banco local (arquivo JSON): sem rede, paginação nem operador "in"/"gte": a janela é aplicada aqui.
     for (const a of (await fetcher('acessos', { query: comum })) || []) {
-      if (!ultimo.has(a.aluno_id)) ultimo.set(a.aluno_id, a.data_hora);
+      if (!ultimo.has(a.aluno_id) && a.data_hora >= corte) ultimo.set(a.aluno_id, a.data_hora);
     }
     return ultimo;
   }
@@ -141,7 +147,7 @@ async function ultimoAcessoDosAtivos(academyId, idsAtivos, { fetcher = sbFetch, 
   for (let i = 0; i < lotes.length; i += LOTES_EM_PARALELO) {
     await Promise.all(lotes.slice(i, i + LOTES_EM_PARALELO).map((lote) => {
       const lista = lote.map((id) => encodeURIComponent(id)).join(',');
-      const base = `select=aluno_id,data_hora&${comum}&aluno_id=in.(${lista})`;
+      const base = `select=aluno_id,data_hora&${comum}&data_hora=gte.${encodeURIComponent(corte)}&aluno_id=in.(${lista})`;
       return varrerAcessos(fetcher, base, lote, ultimo);
     }));
   }
@@ -190,7 +196,7 @@ async function getFinanceiroResumo(academyId) {
     const ult = ultimoAcessoPorAluno.get(m.id) || m.createdAt;
     if (ult) {
       const dias = Math.floor((agoraMs - new Date(ult).getTime()) / (1000 * 60 * 60 * 24));
-      if (dias >= 10) churnSilencioso++;
+      if (dias >= DIAS_CHURN_SILENCIOSO) churnSilencioso++;
     }
   }
 
