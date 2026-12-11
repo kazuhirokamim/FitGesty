@@ -181,6 +181,22 @@ function createRateLimiter({ max, windowMs, now = Date.now, maxKeys = 10000 }) {
       e.count += 1;
       return e.count;
     },
+    // Reserva atômica (síncrona): checa o teto e, se houver vaga, já conta a tentativa. Usada ANTES de um
+    // trabalho assíncrono (verificar senha), para requisições paralelas não passarem todas pelo peek.
+    // Chave nova com o mapa saturado: não bloqueia e não grava (mesma política de record).
+    reserve(key) {
+      const p = this.peek(key);
+      if (p.blocked) return p;
+      this.record(key);
+      return p;
+    },
+    // Devolve uma reserva (tentativa que acabou bem-sucedida). Nunca deixa o contador negativo.
+    release(key) {
+      const e = live(key);
+      if (!e) return;
+      e.count -= 1;
+      if (e.count <= 0) entries.delete(key);
+    },
     // peek + record numa chamada: usado quando TODA requisição conta (captura de leads).
     consume(key) {
       const p = this.peek(key);

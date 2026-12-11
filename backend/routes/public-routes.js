@@ -101,32 +101,31 @@ async function handleLogin(req, res) {
     return send(res, STATUS.BAD_REQUEST, { error: 'Informe seu e-mail e senha.' }, {}, req);
   }
 
-  // Rate limit: bloqueia ANTES de verificar a senha (não gasta scrypt nem confirma acerto durante o bloqueio).
+  // Rate limit: reserva a tentativa ANTES de verificar a senha (atômico: rajadas paralelas disputam as
+  // mesmas vagas; não gasta scrypt nem confirma acerto durante o bloqueio). Contadores: IP+e-mail,
+  // IP e conta (todos os IPs; chave truncada para um e-mail gigante não ocupar memória no mapa).
   const ip = security.clientIp(req);
-  const emailKey = `${ip}|${cleanEmail}`;
-  // Contador por conta (independente do IP): cobre muitos IPs contra o mesmo e-mail. Chave truncada
-  // para um e-mail gigante não ocupar memória no mapa.
-  const accountKey = cleanEmail.slice(0, 254);
-  const blocked = [
-    limits.loginLimiter.peek(emailKey),
-    limits.loginIpLimiter.peek(ip),
-    limits.loginAccountLimiter.peek(accountKey)
-  ].find(p => p.blocked);
-  if (blocked) {
-    return tooManyRequests(res, req, blocked.retryAfterSec, 'Muitas tentativas de login. Aguarde alguns minutos e tente novamente.');
+  const reserva = limits.reservarLogin(ip, cleanEmail);
+  if (reserva.blocked) {
+    return tooManyRequests(res, req, reserva.retryAfterSec, 'Muitas tentativas de login. Aguarde alguns minutos e tente novamente.');
   }
-  const loginFalhou = () => {
-    limits.loginLimiter.record(emailKey);
-    limits.loginIpLimiter.record(ip);
-    limits.loginAccountLimiter.record(accountKey);
-    return send(res, STATUS.UNAUTHORIZED, { error: 'E-mail ou senha inválidos.' }, {}, req);
-  };
+  try {
+    return await autenticarLogin(req, res, { cleanEmail, cleanPassword, selectedAcademyId, reserva });
+  } catch (err) {
+    reserva.abortar(); // erro inesperado (banco fora do ar...) não pune o usuário
+    throw err;
+  }
+}
+
+// Verifica as credenciais com a reserva do limitador já feita (falha = reserva mantida; sucesso = devolvida).
+async function autenticarLogin(req, res, { cleanEmail, cleanPassword, selectedAcademyId, reserva }) {
+  const loginFalhou = () => send(res, STATUS.UNAUTHORIZED, { error: 'E-mail ou senha inválidos.' }, {}, req);
 
   const masterEmail = (process.env.SUPER_ADMIN_EMAIL || '').trim().toLowerCase();
   const masterPass = (process.env.SUPER_ADMIN_PASSWORD || '').trim();
 
   if (masterEmail && masterPass && cleanEmail === masterEmail && safeEqual(cleanPassword, masterPass)) {
-    limits.loginLimiter.clear(emailKey);
+    reserva.sucesso();
     const token = auth.generateToken({
       userId: 'superadmin-master',
       academyId: null,
@@ -176,7 +175,7 @@ async function handleLogin(req, res) {
 
   // Senha correta: zera as falhas desta combinação IP+e-mail. O contador por conta NÃO é zerado: quem
   // acerta a senha não devolve o orçamento de palpites a quem ataca a mesma conta de outros IPs.
-  limits.loginLimiter.clear(emailKey);
+  reserva.sucesso();
 
   let user = validUsers[0];
   if (validUsers.length > 1) {
