@@ -1,3 +1,4 @@
+// @tear-proof fitgesty-v2-hardening
 /*
   Onda 4 / item 13 (contrato revisado na Onda 5 / item 2): denylist de JWT cheia nao pode "desrevogar" token.
   A cota e POR USUARIO: ao encher a dele, descarta-se so o vencido; se ainda cheia, a entrada mais antiga sai

@@ -1,3 +1,4 @@
+// @tear-proof fitgesty-v2-hardening
 /*
   Onda 6 / item 2: nada de corte silencioso.
   - getStatusPresenca (painel, a cada 30 s) lia so 1000 linhas: com movimento grande contava entradas/saidas de

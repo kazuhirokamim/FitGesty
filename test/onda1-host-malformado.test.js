@@ -1,3 +1,4 @@
+// @tear-proof fitgesty-v2-hardening
 /*
   Onda 1 / item 1: Host malformado nao pode derrubar o processo; responde 400 e o servidor segue.
 */
