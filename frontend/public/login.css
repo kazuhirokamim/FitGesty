@@ -294,6 +294,19 @@ button, input, select {
   border-color: var(--fg-text);
 }
 
+.login-privacy-link {
+  margin: var(--fg-space-3) 0 0;
+  font-size: var(--fg-fs-small);
+  line-height: var(--fg-lh-small);
+  color: var(--fg-text);
+  text-align: center;
+}
+
+.login-privacy-link a {
+  color: var(--fg-text);
+  text-decoration: underline;
+}
+
 .login-spacer {
   height: var(--fg-space-2);
 }

@@ -222,6 +222,9 @@
       lbl.appendChild(chk);
       lbl.appendChild(el('span', 'chat-lgpd-text', LGPD_ALUNO));
       form.appendChild(lbl);
+      var politica = el('a', 'chat-lgpd-link', 'Ler a política de privacidade');
+      politica.href = '/privacidade.html'; politica.target = '_blank'; politica.rel = 'noopener noreferrer';
+      form.appendChild(politica);
 
       var actions = el('div', 'chat-actions-bar');
       actions.appendChild(backBtn());

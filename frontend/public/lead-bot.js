@@ -563,6 +563,9 @@
       chk.addEventListener('change', () => { this.answers.consentimento_lgpd = Boolean(chk.checked); });
       label.appendChild(chk); label.appendChild(el('span', 'chat-lgpd-text', LGPD_TEXTO));
       form.appendChild(label);
+      var politica = el('a', 'chat-lgpd-link', 'Ler a política de privacidade');
+      politica.href = '/privacidade.html'; politica.target = '_blank'; politica.rel = 'noopener noreferrer';
+      form.appendChild(politica);
 
       var actions = el('div', 'chat-actions-bar');
       actions.appendChild(this.createBackButton());

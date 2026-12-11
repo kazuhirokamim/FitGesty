@@ -452,6 +452,15 @@
   color: var(--fg-text);
 }
 
+.chat-lgpd-link {
+  display: inline-block;
+  margin-top: var(--fg-space-2);
+  font-size: var(--fg-fs-small);
+  line-height: var(--fg-lh-small);
+  color: var(--fg-text);
+  text-decoration: underline;
+}
+
 .chat-feedback-msg {
   display: flex;
   align-items: flex-start;
