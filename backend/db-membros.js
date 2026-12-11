@@ -14,7 +14,8 @@ function mapMember(row) {
     phone: row.phone || '',
     plan: row.plan,
     status: row.status,
-    accessibilityNeeds: row.accessibility_needs || 'Nenhuma informada',
+    // Dado de saúde (LGPD): só é exibido/usado com a prova do consentimento. Legado sem consentimento fica oculto.
+    accessibilityNeeds: row.accessibility_consent_at && row.accessibility_needs ? row.accessibility_needs : 'Nenhuma informada',
     planEndDate: row.plan_end_date ? String(row.plan_end_date).slice(0, 10) : null,
     createdAt: row.created_at
   };
