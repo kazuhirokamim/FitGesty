@@ -16,7 +16,7 @@ const { validateStudentLeadPayload } = require('../captacao-validation');
 const { validatePedidoPrivacidade } = require('../privacidade-validation');
 const {
   STATUS, send, parseBody, getSession, getBearerToken, getBrowserSession,
-  getRedirectForRole, safeEqual, checkAcademyActive
+  getRedirectForRole, safeEqual, checkAcademyActive, invalidateSessionCache
 } = require('../http-utils');
 
 // Modo demonstração por API (/api/login com demoRole) emitia token isDemo sem credencial alguma.
@@ -188,8 +188,17 @@ async function autenticarLogin(req, res, { cleanEmail, cleanPassword, selectedAc
   // Hash legado (texto puro/SHA-256) validou: regrava em scrypt agora. Falha na regravação não barra o login.
   if (typeof db.upgradeLegacyPassword === 'function') {
     for (const u of validUsers) {
-      try { if (await db.upgradeLegacyPassword(u, cleanPassword)) upgraded.add(u.id); } catch (err) {
-        console.error('[login] migração de hash legado falhou:', err?.code || '', err?.message || String(err));
+      try {
+        if (await db.upgradeLegacyPassword(u, cleanPassword)) {
+          upgraded.add(u.id);
+          // O hash mudou (e o `pv` com ele): sem isto o cache de sessão guardaria o `pv` antigo e recusaria o token novo.
+          invalidateSessionCache({ userId: u.id });
+        }
+      } catch (err) {
+        // Só o código do erro: a mensagem do banco pode trazer e-mail, id ou o próprio valor (dado pessoal).
+        // O `pv` do token sai de HMAC, então mesmo com o hash legado mantido o token não vira oráculo da senha.
+        const codigo = /^[\w.-]{1,40}$/.test(String(err?.code || '')) ? err.code : 'sem-codigo';
+        console.error(`[login] migração de hash legado falhou (código ${codigo}); hash mantido, login segue`);
       }
     }
   }

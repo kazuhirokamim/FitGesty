@@ -121,11 +121,14 @@ function sign(headerStr, payloadStr, secret = JWT_SECRET) {
     .replace(/\//g, '_');
 }
 
-// Impressão digital da senha (não reversível, 64 bits): vai no JWT como `pv`. Trocou a senha, mudou o hash,
-// mudou o `pv`: os tokens antigos deixam de bater e a sessão cai, sem coluna nova no banco.
+// Impressão digital da senha: vai no JWT como `pv`. Trocou a senha, mudou o hash, mudou o `pv`: os tokens
+// antigos deixam de bater e a sessão cai, sem coluna nova no banco.
+// HMAC com o segredo do servidor (como o Login Mestre): um SHA-256 puro seria um oráculo offline da senha
+// para quem só tem o JWT, porque hash LEGADO (texto puro/SHA-256 sem sal) é diretamente testável.
+// Prefixo `pv2:` separa dos tokens antigos (`pv1:`, SHA-256 sem segredo), que passam a ser recusados.
 function passwordFingerprint(passwordHash) {
   if (!passwordHash) return undefined;
-  return crypto.createHash('sha256').update(`pv1:${passwordHash}`).digest('hex').slice(0, 16);
+  return crypto.createHmac('sha256', JWT_SECRET).update(`pv2:${passwordHash}`).digest('hex').slice(0, 16);
 }
 
 // Impressão digital da credencial do Login Mestre (SUPER_ADMIN_EMAIL + SUPER_ADMIN_PASSWORD do ambiente).
