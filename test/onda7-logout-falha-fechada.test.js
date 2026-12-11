@@ -1,3 +1,4 @@
+// @tear-proof fitgesty-v2-hardening
 /*
   Logout fail-closed: se a revogacao nao couber (lista global cheia e mapa de marcas cheio de marcas vivas),
   o servidor NAO pode responder 200 {ok:true} com o token seguindo valido. Responde 503 com mensagem clara,
