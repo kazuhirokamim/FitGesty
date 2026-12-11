@@ -50,11 +50,18 @@ const MAX_EXERCICIOS_SEM_FICHA = 12;
 // Teto de XP de exercícios por aluno e por dia (15 exercícios).
 const XP_TETO_DIARIO = 1500;
 
+// Campos vindos do cliente: objeto/array em lugar de texto faria String()/Number() estourar (TypeError = 500).
+const textoOuVazio = (v) => v === undefined || v === null || typeof v === 'string';
+const escalarOuVazio = (v) => v === undefined || v === null || ['string', 'number', 'boolean'].includes(typeof v);
+
 function sanearExerciciosTreino(lista) {
   if (!Array.isArray(lista)) return [];
   const out = [];
   for (const item of lista) {
     if (!item || typeof item !== 'object') continue;
+    if (!textoOuVazio(item.nome) || !escalarOuVazio(item.series)) {
+      throw erroValidacao('Exercício inválido: nome e séries devem ser texto.');
+    }
     const nome = String(item.nome || '').trim().slice(0, 80);
     const series = String(item.series || '').trim().slice(0, 40);
     if (!nome) continue;
@@ -115,6 +122,7 @@ async function xpDoDia(alunoId, dataIso) {
 
 // "tipo" pode ser um dos 5 tipos OU o nome da ficha (ex.: "Treino A — Peito e Tríceps").
 async function registrarTreino({ academyId, alunoId, alunoNome, tipo, minutos, exercicios, dataHora }) {
+  if (!textoOuVazio(tipo)) throw erroValidacao('Tipo de treino inválido.');
   const nomeTreino = String(tipo || '').trim().slice(0, 80);
   if (!nomeTreino) throw erroValidacao('Informe o tipo de treino.');
   const min = Math.round(Number(minutos));
@@ -257,8 +265,10 @@ function fichasValidas(fichas) {
     const f = fichas[letra];
     if (f === undefined || f === null) return true;
     if (!ehObjetoSimples(f)) return false;
+    if (!textoOuVazio(f.grupo) || !escalarOuVazio(f.minutos)) return false;
     if (f.exercicios === undefined || f.exercicios === null) return true;
-    return Array.isArray(f.exercicios) && f.exercicios.every(ehObjetoSimples);
+    return Array.isArray(f.exercicios) && f.exercicios.every((e) => ehObjetoSimples(e)
+      && textoOuVazio(e.nome) && escalarOuVazio(e.series) && escalarOuVazio(e.id));
   });
 }
 
