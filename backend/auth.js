@@ -43,10 +43,14 @@ const DEFAULT_EXP_SECONDS = 24 * 60 * 60; // 24 horas
 // ── REVOGAÇÃO DE TOKENS (logout real) ─────────────────────────────────────
 // Denylist em memória: jti -> exp (segundos). A entrada some quando o token expiraria de qualquer forma.
 // Limitação conhecida: some ao reiniciar o processo e não é compartilhada entre instâncias.
-// Limite de tamanho: ao encher, primeiro descarta as vencidas; se ainda assim cheio, descarta a mais antiga
-// inserida (a primeira do Map), que é a que mais perto está de expirar. Evita crescimento sem fim da memória.
+// Limite de tamanho: ao encher, primeiro descarta as vencidas; se ainda assim cheio, solta a mais antiga
+// inserida (a primeira do Map). Soltar uma entrada ainda válida não pode "desrevogar" o token dela: por isso
+// a validade dela vira uma MARCA D'ÁGUA (fail-closed): todo token com exp <= marca é recusado, pois sua
+// revogação deixou de ser verificável. Custo: sessões mais antigas que a entrada solta precisam logar de novo.
+// A marca vence sozinha (token com exp no passado já é recusado por expirar). Evita crescimento sem fim da memória.
 const MAX_REVOKED = 50000;
 const revokedJti = new Map();
+let revokedAteExp = 0; // marca d'água em segundos (mesma unidade do exp do JWT)
 
 function purgeRevoked(nowSec = Math.floor(Date.now() / 1000)) {
   for (const [jti, exp] of revokedJti) if (exp <= nowSec) revokedJti.delete(jti);
@@ -137,6 +141,11 @@ function verifyToken(token, secret = JWT_SECRET) {
     if (payload.jti && revokedJti.has(payload.jti)) {
       return null; // Token revogado (logout)
     }
+    // Denylist saturada já soltou revogações com validade até esta marca: não dá para provar que este
+    // token não foi revogado, então é recusado (fail-closed).
+    if (revokedAteExp && payload.exp && payload.exp <= revokedAteExp) {
+      return null;
+    }
     return payload;
   } catch {
     return null;
@@ -149,7 +158,11 @@ function revokeToken(token) {
   if (!payload || !payload.jti) return false;
   if (revokedJti.size >= MAX_REVOKED && !revokedJti.has(payload.jti)) {
     purgeRevoked();
-    if (revokedJti.size >= MAX_REVOKED) revokedJti.delete(revokedJti.keys().next().value);
+    if (revokedJti.size >= MAX_REVOKED) {
+      const [jtiSolto, expSolto] = revokedJti.entries().next().value;
+      revokedAteExp = Math.max(revokedAteExp, expSolto);
+      revokedJti.delete(jtiSolto);
+    }
   }
   revokedJti.set(payload.jti, payload.exp || Math.floor(Date.now() / 1000) + DEFAULT_EXP_SECONDS);
   return true;
