@@ -22,7 +22,8 @@ const STATUS = {
   CONFLICT: 409,
   PAYLOAD_TOO_LARGE: 413,
   TOO_MANY_REQUESTS: 429,
-  SERVER_ERROR: 500
+  SERVER_ERROR: 500,
+  SERVICE_UNAVAILABLE: 503
 };
 
 // Erro com status HTTP e mensagem seguros para exibir ao cliente (entrada inválida, payload grande...).

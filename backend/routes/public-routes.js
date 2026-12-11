@@ -54,18 +54,34 @@ function tooManyRequests(res, req, retryAfterSec, message) {
 }
 
 // ── LOGOUT REAL ───────────────────────────────────────────────────────────
-// Revoga o token do Bearer (e o do cookie, se for outro) e apaga o cookie. Idempotente:
-// sem token válido ainda responde 200 e limpa o cookie (o cliente precisa conseguir sair sempre).
+// Revoga o token do Bearer (e o do cookie, se for outro) e apaga o cookie. Idempotente: token ausente,
+// inválido, expirado ou já revogado segue 200 (o cliente precisa conseguir sair sempre).
+// Falha fechada: se um token AINDA VÁLIDO não coube na revogação (lista global cheia e mapa de marcas cheio de
+// marcas vivas), responde 503 e NÃO limpa o cookie, em vez de dizer "ok" com a sessão seguindo viva.
+function revogouOuJaInvalido(token) {
+  return auth.revokeToken(token) || auth.verifyToken(token) === null;
+}
+
 function handleLogout(req, res) {
+  let revogado = true;
   const bearer = getBearerToken(req);
-  if (bearer) auth.revokeToken(bearer);
+  if (bearer && !revogouOuJaInvalido(bearer)) revogado = false;
   const cookieSession = getBrowserSession(req);
   if (cookieSession?.jti) {
     const raw = String(req.headers.cookie || '').split(';').map(p => p.trim())
       .find(p => p.startsWith(`${security.SESSION_COOKIE}=`));
     if (raw) {
-      try { auth.revokeToken(decodeURIComponent(raw.slice(security.SESSION_COOKIE.length + 1))); } catch { /* cookie malformado */ }
+      try {
+        if (!revogouOuJaInvalido(decodeURIComponent(raw.slice(security.SESSION_COOKIE.length + 1)))) revogado = false;
+      } catch { /* cookie malformado */ }
     }
+  }
+  if (!revogado) {
+    // Sem token, e-mail ou id de usuário no log: só o fato e a causa.
+    console.error('[logout] revogação não coube (lista de revogações e marcas cheias); sessão segue válida, resposta 503');
+    return send(res, STATUS.SERVICE_UNAVAILABLE, {
+      error: 'Não foi possível encerrar a sessão agora. Tente sair novamente em instantes.'
+    }, {}, req);
   }
   return send(res, STATUS.OK, { ok: true }, { 'Set-Cookie': security.clearSessionCookie(req) }, req);
 }
