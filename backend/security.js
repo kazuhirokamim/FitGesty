@@ -233,6 +233,7 @@ module.exports = {
   CSP,
   PERMISSIONS_POLICY,
   NO_STORE,
+  isProduction,
   applySecurityHeaders,
   applyCors,
   getAllowedOrigins,

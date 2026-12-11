@@ -35,7 +35,8 @@ class HttpError extends Error {
 }
 
 function send(res, status, payload, headers = {}, req = null) {
-  const body = payload === undefined ? '' : JSON.stringify(payload, null, 2);
+  // Produção: JSON compacto (menos bytes por resposta); fora dela, indentado para leitura em depuração.
+  const body = payload === undefined ? '' : JSON.stringify(payload, null, security.isProduction() ? 0 : 2);
   // CORS e cabeçalhos de segurança já foram aplicados via setHeader no início da requisição.
   const responseHeaders = {
     'Content-Type': 'application/json; charset=utf-8',
