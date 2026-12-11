@@ -210,6 +210,9 @@ async function updateMember(id, data, gestorId) {
       single: true,
       body: patch
     });
+    // Senha trocada = credenciais antigas (passkeys WebAuthn) deixam de valer: quem tinha a senha antiga
+    // ou um aparelho cadastrado com ela não segue entrando. Só depois de a troca ter sido gravada.
+    if (linkedUser && userPatch.password_hash) await lgpd.apagarBiometriasDosUsuarios([linkedUser]);
     return mapMember(row);
   } catch (err) {
     if (linkedUser && prevUserSnapshot) {

@@ -197,7 +197,7 @@ async function upsertAcademyAdmin({ academyId, name, email, password }) {
   const existing = await getUserByEmail(cleanEmail);
 
   if (existing) {
-    return sbFetch('users', {
+    const atualizado = await sbFetch('users', {
       method: 'PATCH',
       query: `id=eq.${encodeURIComponent(existing.id)}`,
       single: true,
@@ -208,6 +208,8 @@ async function upsertAcademyAdmin({ academyId, name, email, password }) {
         academy_id: academyId || existing.academyId
       }
     });
+    await lgpd.apagarBiometriasDosUsuarios([existing]); // senha redefinida: passkeys antigas deixam de valer
+    return atualizado;
   }
 
   return sbFetch('users', {

@@ -177,6 +177,7 @@ async function purgarRetencao({ executar = false, agora = new Date(), deps = {} 
 module.exports = {
   montarCamposConsentimento,
   apagarPorFiltro,
+  apagarBiometriasDosUsuarios,
   STATUS_RETENCAO,
   limiteRetencao,
   selecionarExpirados,
