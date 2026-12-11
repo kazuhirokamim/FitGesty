@@ -102,6 +102,8 @@ async function deleteMember(id) {
   await orFallback(sbFetch('treinos', { method: 'DELETE', query: `aluno_id=eq.${enc(id)}` }), null);
   await orFallback(sbFetch('acessos', { method: 'DELETE', query: `aluno_id=eq.${enc(id)}` }), null);
   await apagarPorFiltro('fichas_treino', `aluno_id=eq.${enc(id)}`);
+  // Reservas de equipamento em nome do aluno (id + nome do solicitante): dado pessoal sem finalidade após a exclusão.
+  await apagarPorFiltro('reservas_equipamentos', `solicitante_id=eq.${enc(id)}`);
   await sbFetch('users', { method: 'DELETE', query: `member_id=eq.${enc(id)}` });
   await sbFetch('members', { method: 'DELETE', query: `id=eq.${enc(id)}` });
   return { id };
