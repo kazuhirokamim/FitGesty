@@ -76,7 +76,27 @@ async function apagarBiometriasDosUsuarios(usuarios) {
   }
 }
 
+// Lead do funil (leads_alunos) da mesma pessoa, na MESMA academia: casa pelo e-mail do aluno ou pelo
+// WhatsApp (só dígitos, 10 ou 11) igual ao telefone dele. A tabela não guarda o id do aluno.
+async function apagarLeadDoAluno(id) {
+  let membro = null;
+  try {
+    membro = await sbFetch('members', { query: `id=eq.${enc(id)}&limit=1`, single: true });
+  } catch (err) {
+    if (!isInvalidUuid(err)) throw err;
+  }
+  if (!membro || !membro.academy_id) return;
+  const alvos = [];
+  const email = String(membro.email || '').trim().toLowerCase();
+  if (email && !/[,()]/.test(email)) alvos.push(`email.eq.${enc(email)}`);
+  const fone = String(membro.phone || '').replace(/\D/g, '');
+  if (fone.length === 10 || fone.length === 11) alvos.push(`whatsapp.eq.${fone}`);
+  if (!alvos.length) return;
+  await apagarPorFiltro('leads_alunos', `academy_id=eq.${enc(membro.academy_id)}&or=(${alvos.join(',')})`);
+}
+
 async function deleteMember(id) {
+  await apagarLeadDoAluno(id);
   const usuarios = await sbFetch('users', { query: `member_id=eq.${enc(id)}` });
   await apagarBiometriasDosUsuarios(usuarios);
   await orFallback(sbFetch('treinos', { method: 'DELETE', query: `aluno_id=eq.${enc(id)}` }), null);
