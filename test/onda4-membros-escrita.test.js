@@ -2,17 +2,32 @@
   Onda 4: escrita de alunos (db-membros-escrita.js) e as correcoes de cadastro/edicao de alunos.
   Item 0: a extracao de db.js nao muda a superficie publica (db reexporta as mesmas funcoes).
 */
-const { test, after } = require('node:test');
+const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
 const { boot } = require('./helpers/boot');
 
 const ctx = boot();
+const { call, db } = ctx;
+let c;
+before(async () => { c = await ctx.cenario('mem4'); });
 after(() => ctx.cleanup());
+
+let seq = 0;
+// Aluno cadastrado SEM senha (sem usuario de login), como o gestor pode fazer no POST.
+async function alunoSemLogin(extra = {}) {
+  const n = ++seq;
+  return db.insertMemberWithLogin(c.acad.id, {
+    name: 'Aluno Sem Login ' + n, email: 'semlogin' + n + '@teste.com', phone: '67999990000',
+    plan: 'Mensal', status: 'Ativo', ...extra
+  }, null);
+}
+const usuarioDoAluno = (id) => db.sbFetch('users', { query: 'member_id=eq.' + id + '&limit=1', single: true });
 
 test('feliz: db reexporta exatamente as funcoes do modulo de escrita de alunos', () => {
   const escrita = require('../backend/db-membros-escrita');
-  assert.equal(ctx.db.insertMemberWithLogin, escrita.insertMemberWithLogin);
-  assert.equal(ctx.db.updateMember, escrita.updateMember);
+  assert.equal(db.insertMemberWithLogin, escrita.insertMemberWithLogin);
+  assert.equal(db.updateMember, escrita.updateMember);
 });
 
 test('borda: o modulo de escrita exporta so as duas funcoes publicas', () => {
@@ -25,6 +40,44 @@ test('erro: db.js respeita o teto de 700 linhas por arquivo', () => {
   const path = require('node:path');
   for (const f of ['db.js', 'db-membros-escrita.js']) {
     const linhas = fs.readFileSync(path.join(__dirname, '..', 'backend', f), 'utf8').split('\n').length;
-    assert.ok(linhas <= 700, `${f} tem ${linhas} linhas`);
+    assert.ok(linhas <= 700, f + ' tem ' + linhas + ' linhas');
   }
+});
+
+// ── Item 2 ───────────────────────────────────────────────────────────────────
+// Decisao: coerente com o POST (que cria o usuario quando ha senha), o PUT com password para um aluno
+// SEM usuario CRIA o usuario de login (nao responde 200 descartando a senha em silencio).
+test('item2 feliz: PUT com senha em aluno sem usuario cria o login e o aluno entra com ela', async () => {
+  const m = await alunoSemLogin();
+  assert.equal(await usuarioDoAluno(m.id), null);
+  const put = await call('PUT', '/api/members/' + m.id, { token: c.tokenGestor, body: { password: 'senha-nova-9' } });
+  assert.equal(put.status, 200);
+  const u = await usuarioDoAluno(m.id);
+  assert.equal(u.role, 'aluno');
+  assert.equal(u.academy_id, c.acad.id);
+  ctx.resetRateLimits();
+  const lg = await ctx.login(m.email, 'senha-nova-9');
+  assert.equal(lg.status, 200);
+  assert.equal(lg.body.role, 'aluno');
+});
+
+test('item2 borda: PUT sem senha em aluno sem usuario NAO cria usuario', async () => {
+  const m = await alunoSemLogin();
+  const put = await call('PUT', '/api/members/' + m.id, { token: c.tokenGestor, body: { name: 'Renomeado Sem Login' } });
+  assert.equal(put.status, 200);
+  assert.equal(await usuarioDoAluno(m.id), null);
+});
+
+test('item2 erro: senha curta devolve 400 e nao cria usuario; e-mail ja usado por outro login devolve 409', async () => {
+  const m = await alunoSemLogin();
+  const curta = await call('PUT', '/api/members/' + m.id, { token: c.tokenGestor, body: { password: '1234567' } });
+  assert.equal(curta.status, 400);
+  assert.equal(await usuarioDoAluno(m.id), null);
+  await db.sbFetch('users', {
+    method: 'POST', single: true,
+    body: { id: crypto.randomUUID(), name: 'Outro', email: m.email, password_hash: db.hashPassword('senha-outro-1'), role: 'admin', created_at: new Date().toISOString() }
+  });
+  const dup = await call('PUT', '/api/members/' + m.id, { token: c.tokenGestor, body: { password: 'senha-nova-9' } });
+  assert.equal(dup.status, 409);
+  assert.equal(await usuarioDoAluno(m.id), null);
 });

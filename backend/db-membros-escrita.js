@@ -161,6 +161,7 @@ async function updateMember(id, data, gestorId) {
 
   let linkedUser = null;
   let prevUserSnapshot = null;
+  let createdUser = null;
   if (Object.keys(userPatch).length > 0) {
     linkedUser = await sbFetch('users', {
       query: `member_id=eq.${encodeURIComponent(id)}&academy_id=eq.${encodeURIComponent(existing.academyId)}&limit=1`,
@@ -177,6 +178,27 @@ async function updateMember(id, data, gestorId) {
         query: `id=eq.${encodeURIComponent(linkedUser.id)}`,
         single: true,
         body: userPatch
+      });
+    } else if (userPatch.password_hash) {
+      // Aluno cadastrado sem senha (sem login): definir a senha cria o acesso, como no POST. Nunca
+      // responde 200 descartando a senha.
+      const loginEmail = String(userPatch.email || existing.email || '').trim().toLowerCase();
+      if (await getUserByEmail(loginEmail)) {
+        throw Object.assign(new Error(MSG_EMAIL_INDISPONIVEL), { statusCode: 409 });
+      }
+      createdUser = await sbFetch('users', {
+        method: 'POST',
+        single: true,
+        body: {
+          id: crypto.randomUUID(),
+          name: userPatch.name || existing.name,
+          email: loginEmail,
+          password_hash: userPatch.password_hash,
+          role: 'aluno',
+          academy_id: existing.academyId,
+          member_id: id,
+          created_at: new Date().toISOString()
+        }
       });
     }
   }
@@ -197,6 +219,9 @@ async function updateMember(id, data, gestorId) {
         single: true,
         body: prevUserSnapshot
       }).catch(() => {});
+    }
+    if (createdUser) {
+      await sbFetch('users', { method: 'DELETE', query: `id=eq.${encodeURIComponent(createdUser.id)}` }).catch(() => {});
     }
     throw err;
   }
