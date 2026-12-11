@@ -348,6 +348,12 @@ async function updatePerfilAluno(academyId, memberId, payload) {
   const body = payload && typeof payload === 'object' ? payload : {};
   const patch = { updated_at: new Date().toISOString() };
 
+  // Tipos: nome e acessibilidade são texto; telefone é texto ou número. Objeto/lista = 400 (nunca "[object Object]").
+  const ehTexto = (v) => v === undefined || v === null || typeof v === 'string';
+  if (!ehTexto(body.name) || !ehTexto(body.accessibilityNeeds)
+      || !(ehTexto(body.phone) || typeof body.phone === 'number')) {
+    throw erroValidacao('Dados do perfil inválidos: envie nome, telefone e necessidades como texto.');
+  }
   const nome = String(body.name || '').trim().slice(0, 120);
   if (nome.length < 2 || nome.length > 120) {
     throw erroValidacao('Informe seu nome completo (2 a 120 caracteres).');

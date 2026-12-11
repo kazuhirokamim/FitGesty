@@ -62,6 +62,19 @@ function sendOperationError(res, status, err, req = null, contexto = 'operação
 
 const MAX_BODY_BYTES = 1_000_000;
 
+// Chaves que sobrescrevem a coercao de objeto (toString/valueOf/toJSON): um corpo {"nome":{"toString":1}} faria
+// String()/Number() lancar TypeError em qualquer rota (500). Nenhum cliente legitimo envia essas chaves.
+const CHAVES_DE_COERCAO = new Set(['toString', 'valueOf', 'toJSON']);
+function temChaveDeCoercao(valor, profundidade = 0) {
+  if (valor === null || typeof valor !== 'object') return false;
+  if (profundidade > 20) return true; // aninhamento absurdo tambem e recusado
+  if (Array.isArray(valor)) return valor.some(v => temChaveDeCoercao(v, profundidade + 1));
+  for (const k of Object.keys(valor)) {
+    if (CHAVES_DE_COERCAO.has(k) || temChaveDeCoercao(valor[k], profundidade + 1)) return true;
+  }
+  return false;
+}
+
 function parseBody(req) {
   return new Promise((resolve, reject) => {
     const partes = [];
@@ -86,6 +99,7 @@ function parseBody(req) {
       try {
         const parsed = JSON.parse(body);
         if (parsed === null || typeof parsed !== 'object') throw new Error('corpo não é objeto');
+        if (temChaveDeCoercao(parsed)) throw new Error('chave de coerção');
         resolve(parsed);
       } catch {
         reject(new HttpError(STATUS.BAD_REQUEST, 'JSON inválido.'));

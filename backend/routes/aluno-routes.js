@@ -145,7 +145,7 @@ async function handle({ req, res, pathname, method, session, isDemo }) {
       return done(STATUS.OK, atualizado);
     } catch (err) {
       if (err.validation) return done(STATUS.BAD_REQUEST, { error: err.message });
-      if (err.expose) return done(err.statusCode || STATUS.SERVER_ERROR, { error: err.message });
+      if (err.expose) return done(err.status || err.statusCode || STATUS.SERVER_ERROR, { error: err.message });
       console.error('[aluno/perfil]', err.message);
       return done(STATUS.SERVER_ERROR, { error: 'Não foi possível atualizar seu perfil agora.' });
     }
@@ -183,7 +183,7 @@ async function handle({ req, res, pathname, method, session, isDemo }) {
         ativa: payload.ativa
       }));
     } catch (err) {
-      if (err.expose) return done(err.statusCode || STATUS.SERVER_ERROR, { error: err.message });
+      if (err.expose) return done(err.status || err.statusCode || STATUS.SERVER_ERROR, { error: err.message });
       console.error('[aluno/fichas]', err.message);
       return done(STATUS.SERVER_ERROR, { error: 'Não foi possível processar as fichas agora.' });
     }
@@ -227,7 +227,7 @@ async function handle({ req, res, pathname, method, session, isDemo }) {
       return done(STATUS.CREATED, { treino, saida, resumo });
     } catch (err) {
       if (err.validation) return done(STATUS.BAD_REQUEST, { error: err.message });
-      if (err.expose) return done(err.statusCode || STATUS.SERVER_ERROR, { error: err.message });
+      if (err.expose) return done(err.status || err.statusCode || STATUS.SERVER_ERROR, { error: err.message });
       console.error('[aluno/treinos]', err.message);
       return done(STATUS.SERVER_ERROR, { error: 'Não foi possível registrar o treino agora.' });
     }

@@ -349,7 +349,16 @@ async function getAnnouncements(academyId) {
   return (rows || []).map(mapAnnouncement);
 }
 
+// Campos de texto opcionais: objeto/lista/número = 400 (em vez de virar "[object Object]" gravado).
+function exigirTextos(data, campos) {
+  for (const [campo, rotulo] of campos) {
+    const v = data[campo];
+    if (v !== undefined && v !== null && typeof v !== 'string') throw erroValidacao(`${rotulo} deve ser texto.`);
+  }
+}
+
 async function insertAnnouncement(academyId, data) {
+  exigirTextos(data, [['title', 'O título'], ['audience', 'O público'], ['message', 'A mensagem']]);
   const row = await sbFetch('announcements', {
     method: 'POST',
     single: true,
@@ -378,6 +387,8 @@ async function getTasks(academyId) {
 }
 
 async function insertTask(academyId, data) {
+  exigirTextos(data, [['title', 'O título'], ['responsible', 'O responsável'], ['priority', 'A prioridade'],
+    ['status', 'A situação'], ['dueDate', 'O prazo']]);
   return await sbFetch('tasks', {
     method: 'POST',
     single: true,

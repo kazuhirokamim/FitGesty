@@ -7,6 +7,7 @@
   =============================================================================
 */
 
+const security = require('../security');
 const db = require('../db');
 const { LEAD_STATUSES, normalizeOptionalPhone, validateCityState } = require('../captacao-validation');
 const { SENHA_MIN } = require('../db-core');
@@ -39,6 +40,14 @@ async function handle({ req, res, pathname, method, session, isDemo }) {
   if (pathname === '/api/superadmin/academies' && method === 'POST') {
     if (!isSuper) return restrito();
     const { academyName, ownerName, ownerEmail, ownerPhone, password, plan, cidade, uf } = await parseBody(req);
+    // Tipos e tamanhos: nada de objeto/lista/número como texto, nem campo de centenas de milhares de caracteres.
+    const naoTexto = [academyName, ownerName, ownerEmail, password, ownerPhone, plan, cidade, uf]
+      .some(v => v !== undefined && v !== null && typeof v !== 'string');
+    if (naoTexto || String(academyName || '').length > 120 || String(ownerName || '').length > 120
+        || String(ownerEmail || '').length > security.MAX_EMAIL_LEN || String(password || '').length > 200) {
+      send(res, STATUS.BAD_REQUEST, { error: 'Dados inválidos: envie os campos como texto e dentro do tamanho permitido.' }, {}, req);
+      return true;
+    }
     if (!academyName || !ownerName || !ownerEmail || !password) {
       send(res, STATUS.BAD_REQUEST, { error: 'Preencha nome da academia, proprietário, e-mail e senha.' }, {}, req);
       return true;

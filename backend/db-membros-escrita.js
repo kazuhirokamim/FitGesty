@@ -37,6 +37,19 @@ function validarEmailAluno(raw) {
   return cleanEmail;
 }
 
+// Campos de texto opcionais (senha, necessidades de acessibilidade, vencimento): objeto/lista/número = 400, em vez
+// de String() virar "[object Object]" e ser gravado.
+function exigirTextoOpcional(valor, rotulo) {
+  if (valor !== undefined && valor !== null && typeof valor !== 'string') {
+    throw erroValidacao(`${rotulo} deve ser texto.`);
+  }
+}
+function exigirTextosDoAluno(data) {
+  exigirTextoOpcional(data.password, 'A senha');
+  exigirTextoOpcional(data.accessibilityNeeds, 'As necessidades de acessibilidade');
+  exigirTextoOpcional(data.planEndDate, 'A data de vencimento');
+}
+
 const NOME_MAX = 120;
 // Nome do aluno: texto, 2 a 120 caracteres (mesma regra no POST e no PUT; objeto/numero/gigante = 400).
 function validarNomeAluno(raw) {
@@ -76,6 +89,7 @@ async function validarPlanoAluno(academyId, plan) {
 async function insertMemberWithLogin(academyId, data, gestorId) {
   const nome = validarNomeAluno(data.name);
   const cleanEmail = validarEmailAluno(data.email);
+  exigirTextosDoAluno(data);
   const senha = String(data.password || '').trim();
   if (senha && senha.length < SENHA_MIN) throw erroValidacao(`A senha do aluno deve ter no mínimo ${SENHA_MIN} caracteres.`);
   exigirConsentimentoAcessibilidade(data.accessibilityNeeds, data.accessibilityConsent);
@@ -144,6 +158,7 @@ async function updateMember(id, data, gestorId) {
   const existing = await getMemberById(id);
   if (!existing) return null;
 
+  exigirTextosDoAluno(data);
   const patch = { updated_at: new Date().toISOString() };
   const userPatch = {};
   let emailParaReconciliar = null; // e-mail igual ao de members: users pode ter ficado para tras (falha antiga)

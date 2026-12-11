@@ -125,6 +125,10 @@ async function registrarTreino({ academyId, alunoId, alunoNome, tipo, minutos, e
   if (!textoOuVazio(tipo)) throw erroValidacao('Tipo de treino inválido.');
   const nomeTreino = String(tipo || '').trim().slice(0, 80);
   if (!nomeTreino) throw erroValidacao('Informe o tipo de treino.');
+  if (!['number', 'string'].includes(typeof minutos)) throw erroValidacao('Informe a duração entre 1 e 300 minutos.');
+  if (dataHora !== undefined && dataHora !== null && !['string', 'number'].includes(typeof dataHora)) {
+    throw erroValidacao('Data do treino inválida.');
+  }
   const min = Math.round(Number(minutos));
   if (!Number.isFinite(min) || min < 1 || min > 300) throw erroValidacao('Informe a duração entre 1 e 300 minutos.');
   const dataTreino = dataValida(dataHora);
