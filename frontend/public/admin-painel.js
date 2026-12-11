@@ -203,13 +203,14 @@ async function carregarTudoUmaVez() {
   setTxt('sidebarAcademyName', academyName);
 
   try {
-    const [members, equipamentos, financeiro, despesas, catracaStatus, catracaStats, avisos] = await Promise.all([
+    // Estatísticas da catraca em paralelo, mas fora do Promise.all: uma busca lenta não segura o resto do painel.
+    const buscaEstatisticas = estatisticasCatraca(0);
+    const [members, equipamentos, financeiro, despesas, catracaStatus, avisos] = await Promise.all([
       reqAdmin('/api/members').catch(() => []),
       reqAdmin('/api/equipamentos').catch(() => []),
       reqAdmin('/api/financeiro').catch(() => ({})),
       reqAdmin('/api/despesas').catch(() => []),
       reqAdmin('/api/catraca/status').catch(() => ({})),
-      estatisticasCatraca(0),
       reqAdmin('/api/announcements').catch(() => [])
     ]);
 
@@ -228,7 +229,9 @@ async function carregarTudoUmaVez() {
     renderFinanceiro(financeiro);
     renderTabelaDespesas();
     ultimoStatusCatraca = catracaStatus;
-    renderCatraca(catracaStatus, catracaStats);
+    const estatisticasUsadas = estatCatraca.dados;
+    renderCatraca(catracaStatus, estatisticasUsadas || {});
+    const estatisticasRedesenhadas = redesenharQuandoChegarem(buscaEstatisticas, estatisticasUsadas);
     renderAvisos(Array.isArray(avisos) ? avisos : []);
     if (window.FGAdminCaptacao && typeof window.FGAdminCaptacao.load === 'function') {
       const cap = await window.FGAdminCaptacao.load(true);
@@ -242,6 +245,7 @@ async function carregarTudoUmaVez() {
       renderTabelaLeads();
     }
     if (typeof window.renderInicioDono === 'function') window.renderInicioDono();
+    await estatisticasRedesenhadas;
   } catch (err) {
     console.error('Erro ao carregar painel do gestor:', err);
   }
@@ -303,21 +307,58 @@ const VIEWS_ESTATISTICAS_CATRACA = ['view-catraca', 'view-resultados'];
 const estatCatraca = { dados: null, tentativaEm: 0, emCurso: null };
 let ultimoStatusCatraca = null;
 
+// Limite da busca compartilhada: sem ele, um fetch que nunca termina (rede caiu sem RST) prenderia `emCurso` para
+// sempre e, com ele, o status da catraca e o carregarTudo. Estourou: aborta o fetch e solta a promessa.
+const ESTATISTICAS_CATRACA_TIMEOUT_MS = 20000;
+// Quanto o carregarTudo e o poll de status esperam as estatísticas ANTES de seguir: o status já foi renderizado,
+// as estatísticas só redesenham os totais quando chegam (dentro ou depois dessa folga).
+const ESTATISTICAS_CATRACA_ESPERA_MS = 3000;
+
+function buscarEstatisticasComLimite() {
+  const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+  const pedido = Promise.resolve(reqAdmin('/api/catraca/estatisticas', 'GET', null, ctrl ? { signal: ctrl.signal } : undefined));
+  if (typeof setTimeout !== 'function') return pedido;
+  let timer;
+  const limite = new Promise((_, rejeitar) => {
+    timer = setTimeout(() => {
+      if (ctrl) ctrl.abort();
+      rejeitar(new Error('Tempo esgotado ao buscar as estatísticas da catraca.'));
+    }, ESTATISTICAS_CATRACA_TIMEOUT_MS);
+  });
+  return Promise.race([pedido, limite]).finally(() => clearTimeout(timer));
+}
+
 function estatisticasCatraca(maxIdadeMs = ESTATISTICAS_CATRACA_TTL_MS) {
   if (estatCatraca.emCurso) return estatCatraca.emCurso;
   if (estatCatraca.tentativaEm && Date.now() - estatCatraca.tentativaEm < maxIdadeMs) {
     return Promise.resolve(estatCatraca.dados || {});
   }
-  const busca = Promise.resolve(reqAdmin('/api/catraca/estatisticas'))
-    .then((dados) => { if (dados && typeof dados === 'object') estatCatraca.dados = dados; })
-    .catch(() => {})
-    .then(() => {
+  const busca = (async () => {
+    try {
+      const dados = await buscarEstatisticasComLimite();
+      if (dados && typeof dados === 'object') estatCatraca.dados = dados;
+    } catch (_) {
+      // Falha ou limite estourado: mantém os últimos dados e só tenta de novo no próximo intervalo.
+    } finally {
       estatCatraca.tentativaEm = Date.now();
       estatCatraca.emCurso = null;
-      return estatCatraca.dados || {};
-    });
+    }
+    return estatCatraca.dados || {};
+  })();
   estatCatraca.emCurso = busca;
   return busca;
+}
+
+// Redesenha a catraca com as estatísticas quando chegarem (se mudaram desde `usadas`). Devolve uma promessa que
+// resolve quando isso acontece OU depois da folga curta: o chamador nunca fica preso à busca.
+function redesenharQuandoChegarem(busca, usadas) {
+  const redesenho = busca.then((stats) => {
+    if (estatCatraca.dados !== usadas && ultimoStatusCatraca) renderCatraca(ultimoStatusCatraca, stats);
+  }).catch(() => {});
+  if (typeof setTimeout !== 'function') return redesenho;
+  let timer;
+  const folga = new Promise((resolver) => { timer = setTimeout(resolver, ESTATISTICAS_CATRACA_ESPERA_MS); });
+  return Promise.race([redesenho, folga]).finally(() => clearTimeout(timer));
 }
 
 async function atualizarEstatisticasAoAbrir(viewId) {
@@ -333,14 +374,15 @@ async function atualizarCatracaAgora() {
   const sec = document.getElementById('view-catraca');
   if (!sec || !sec.classList.contains('active')) return;
   try {
-    const [catracaStatus, catracaStats] = await Promise.all([
-      reqAdmin('/api/catraca/status').catch(() => null),
-      estatisticasCatraca()
-    ]);
+    const status = reqAdmin('/api/catraca/status').catch(() => null);
+    const busca = estatisticasCatraca();
+    const catracaStatus = await status; // o status renderiza sem esperar as estatísticas
+    const usadas = estatCatraca.dados;
     if (catracaStatus) {
       ultimoStatusCatraca = catracaStatus;
-      renderCatraca(catracaStatus, catracaStats || {});
+      renderCatraca(catracaStatus, usadas || {});
     }
+    await redesenharQuandoChegarem(busca, usadas);
   } catch (_) {}
 }
 

@@ -39,9 +39,10 @@ function showToast(message, type = 'success') {
   setTimeout(() => toast.remove(), 4200);
 }
 
-async function reqAdmin(url, method = 'GET', body = null) {
-  // FG.apiFetch injeta o Bearer da aba (sessionStorage).
+async function reqAdmin(url, method = 'GET', body = null, extra = {}) {
+  // FG.apiFetch injeta o Bearer da aba (sessionStorage). `extra` repassa opções do fetch (ex.: { signal }).
   const res = await FG.apiFetch(url, {
+    ...extra,
     method,
     headers: { 'Content-Type': 'application/json' },
     body: body ? JSON.stringify(body) : null
