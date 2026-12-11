@@ -22,6 +22,7 @@ const MAX_CHALLENGES = 10000;
 const REGISTER_TTL_MS = 5 * 60 * 1000;
 const LOGIN_TTL_MS = 2 * 60 * 1000;
 const MSG_FALHA_BIOMETRIA = 'Não foi possível confirmar a biometria.';
+const EMAIL_INVALIDO = { error: 'E-mail inválido.' };
 const MSG_SENHA_CADASTRO = 'Confirme sua senha para cadastrar a biometria.';
 
 const registerChallenges = new Map();
@@ -323,6 +324,8 @@ async function handleLoginOptions(req, res) {
 
   const { email } = await parseBody(req);
   const cleanEmail = normalizeEmail(email);
+  // E-mail gigante nunca vira chave de limitador nem estado de desafio: 400 antes de qualquer mapa.
+  if (cleanEmail.length > security.MAX_EMAIL_LEN) return send(res, STATUS.BAD_REQUEST, EMAIL_INVALIDO, {}, req);
   const ip = security.clientIp(req);
   const emailKey = `${ip}|${cleanEmail || '_'}`;
 
@@ -381,6 +384,7 @@ async function handleLoginVerify(req, res) {
   const resp = body.response || body;
   const challengeId = body.challengeId;
   const cleanEmail = normalizeEmail(body.email);
+  if (cleanEmail.length > security.MAX_EMAIL_LEN) return send(res, STATUS.BAD_REQUEST, EMAIL_INVALIDO, {}, req);
   const id = body.id;
   const rawId = body.rawId || id;
   const clientDataJSON = body.clientDataJSON || resp.clientDataJSON;

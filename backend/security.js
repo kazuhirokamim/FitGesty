@@ -7,7 +7,12 @@
   =============================================================================
 */
 
+const crypto = require('node:crypto');
+
 const SESSION_COOKIE = 'fit_session';
+
+// Tamanho máximo de um endereço de e-mail (RFC 5321). Acima disso é recusado (400) antes de virar chave/estado.
+const MAX_EMAIL_LEN = 254;
 
 // ── CONTENT-SECURITY-POLICY ───────────────────────────────────────────────
 // Sem 'unsafe-inline' (Onda 9): nada de <script> ou <style> inline, nem onclick=/style= em markup.
@@ -124,6 +129,14 @@ function warnTrustProxyAusente(env = process.env, log = console.warn) {
 // Todas as chaves usam a mesma janela e resetAt = now()+windowMs na criação, então a ordem de inserção
 // do Map é também a ordem de expiração: a expiração só olha a frente do Map (custo O(expiradas)),
 // nunca varre o mapa inteiro por requisição.
+// Chave de limitador acima de MAX_KEY_LEN (e-mail gigante, por exemplo) vira um hash de tamanho fixo:
+// memória por chave limitada e chaves distintas continuam distintas.
+const MAX_KEY_LEN = 256;
+function normKey(key) {
+  const s = String(key);
+  return s.length <= MAX_KEY_LEN ? s : `h:${crypto.createHash('sha256').update(s).digest('hex')}`;
+}
+
 function createRateLimiter({ max, windowMs, now = Date.now, maxKeys = 10000 }) {
   const entries = new Map(); // chave -> { count, resetAt }, em ordem de inserção = ordem de expiração
 
@@ -162,6 +175,7 @@ function createRateLimiter({ max, windowMs, now = Date.now, maxKeys = 10000 }) {
     // Já estourou o limite? Não altera o contador. Chave sem contador vivo nunca está bloqueada,
     // mesmo com o mapa saturado (senão um atacante com muitas chaves bloquearia todo mundo).
     peek(key) {
+      key = normKey(key);
       const e = live(key);
       if (e && e.count >= max) {
         return { blocked: true, retryAfterSec: Math.max(1, Math.ceil((e.resetAt - now()) / 1000)) };
@@ -172,6 +186,7 @@ function createRateLimiter({ max, windowMs, now = Date.now, maxKeys = 10000 }) {
     // gravada (devolve 0): teto de memória preservado e nenhum contador vivo é descartado.
     // Trade-off: chaves novas ficam sem contagem enquanto o mapa estiver cheio; as já contadas seguem limitadas.
     record(key) {
+      key = normKey(key);
       let e = live(key);
       if (!e) {
         if (saturado()) return 0;
@@ -192,6 +207,7 @@ function createRateLimiter({ max, windowMs, now = Date.now, maxKeys = 10000 }) {
     },
     // Devolve uma reserva (tentativa que acabou bem-sucedida). Nunca deixa o contador negativo.
     release(key) {
+      key = normKey(key);
       const e = live(key);
       if (!e) return;
       e.count -= 1;
@@ -204,7 +220,8 @@ function createRateLimiter({ max, windowMs, now = Date.now, maxKeys = 10000 }) {
       this.record(key);
       return p;
     },
-    clear(key) { entries.delete(key); },
+    clear(key) { entries.delete(normKey(key)); },
+    keys() { return entries.keys(); },
     reset() { entries.clear(); },
     size() { return entries.size; }
   };
@@ -212,6 +229,7 @@ function createRateLimiter({ max, windowMs, now = Date.now, maxKeys = 10000 }) {
 
 module.exports = {
   SESSION_COOKIE,
+  MAX_EMAIL_LEN,
   CSP,
   PERMISSIONS_POLICY,
   NO_STORE,

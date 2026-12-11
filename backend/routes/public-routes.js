@@ -100,6 +100,10 @@ async function handleLogin(req, res) {
   if (!cleanEmail || !cleanPassword) {
     return send(res, STATUS.BAD_REQUEST, { error: 'Informe seu e-mail e senha.' }, {}, req);
   }
+  // E-mail acima do limite do formato (RFC 5321) nunca chega aos limitadores nem ao banco.
+  if (cleanEmail.length > security.MAX_EMAIL_LEN) {
+    return send(res, STATUS.BAD_REQUEST, { error: 'E-mail inválido.' }, {}, req);
+  }
 
   // Rate limit: reserva a tentativa ANTES de verificar a senha (atômico: rajadas paralelas disputam as
   // mesmas vagas; não gasta scrypt nem confirma acerto durante o bloqueio). Contadores: IP+e-mail,
