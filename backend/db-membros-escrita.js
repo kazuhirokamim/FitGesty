@@ -26,11 +26,54 @@ async function getUserByEmail(email) {
   return u ? { id: u.id, memberId: u.member_id || null } : null;
 }
 
+const VALID_MEMBER_STATUSES = ['Ativo', 'Pendente', 'Inativo'];
+
+const EMAIL_MEMBER_RE = /^[^\s@<>()[\]\\,;:"']+@[^\s@<>()[\]\\,;:"']+\.[^\s@]{2,}$/;
+
+// ── Validações compartilhadas entre o cadastro (POST) e a edição (PUT) de alunos ──────────────
+function validarEmailAluno(raw) {
+  const cleanEmail = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
+  if (!EMAIL_MEMBER_RE.test(cleanEmail)) throw erroValidacao('Informe um e-mail válido.');
+  return cleanEmail;
+}
+
+function validarStatusAluno(status) {
+  if (!VALID_MEMBER_STATUSES.includes(status)) {
+    throw erroValidacao(`Situação inválida. Use: ${VALID_MEMBER_STATUSES.join(', ')}.`);
+  }
+  return status;
+}
+
+// Telefone informado (não vazio) tem de ser texto com DDD + 10/11 dígitos; devolve só os dígitos.
+function validarTelefoneAluno(raw) {
+  const tel = typeof raw === 'string' ? normalizeOptionalPhone(raw, 'Telefone / WhatsApp') : { error: 'Telefone / WhatsApp deve ser texto.' };
+  if (tel.error || !tel.value) {
+    throw erroValidacao(tel.error || 'Informe um telefone/WhatsApp válido com DDD (10 ou 11 dígitos).');
+  }
+  return tel.value;
+}
+
+async function validarPlanoAluno(academyId, plan) {
+  const cleanPlan = typeof plan === 'string' ? plan.trim().slice(0, 80) : '';
+  const cfg = await orFallback(
+    sbFetch('financeiro_config', { query: `academy_id=eq.${encodeURIComponent(academyId)}&limit=1`, single: true }),
+    null
+  );
+  const planos = normalizarPlanos(cfg?.planos_lista, cfg || {});
+  if (!planos.some(p => p.nome === cleanPlan)) throw erroValidacao('Plano inexistente nesta academia.');
+  return cleanPlan;
+}
+
 async function insertMemberWithLogin(academyId, data, gestorId) {
-  const cleanEmail = String(data.email).trim().toLowerCase();
+  const cleanEmail = validarEmailAluno(data.email);
   const senha = String(data.password || '').trim();
   if (senha && senha.length < SENHA_MIN) throw erroValidacao(`A senha do aluno deve ter no mínimo ${SENHA_MIN} caracteres.`);
   exigirConsentimentoAcessibilidade(data.accessibilityNeeds, data.accessibilityConsent);
+  // Campos opcionais: ausente/vazio usa o padrão; informado passa pela mesma validação do PUT.
+  const informado = (v) => v !== undefined && v !== null && !(typeof v === 'string' && !v.trim());
+  const status = informado(data.status) ? validarStatusAluno(data.status) : 'Ativo';
+  const phone = informado(data.phone) ? validarTelefoneAluno(data.phone) : '';
+  const plan = informado(data.plan) ? await validarPlanoAluno(academyId, data.plan) : 'Mensal';
 
   const dup = await sbFetch('members', {
     query: `academy_id=eq.${encodeURIComponent(academyId)}&email=eq.${encodeURIComponent(cleanEmail)}&limit=1`,
@@ -51,10 +94,10 @@ async function insertMemberWithLogin(academyId, data, gestorId) {
       academy_id: academyId,
       name: data.name,
       email: cleanEmail,
-      phone: data.phone || '',
-      plan: data.plan || 'Mensal',
+      phone,
+      plan,
       plan_end_date: data.planEndDate || null,
-      status: data.status || 'Ativo',
+      status,
       accessibility_needs: String(data.accessibilityNeeds || '').trim().slice(0, 200) || 'Nenhuma informada',
       ...lgpd.montarCamposConsentimento(data, gestorId),
       created_at: now
@@ -81,10 +124,6 @@ async function insertMemberWithLogin(academyId, data, gestorId) {
   return mapMember(row);
 }
 
-const VALID_MEMBER_STATUSES = ['Ativo', 'Pendente', 'Inativo'];
-
-const EMAIL_MEMBER_RE = /^[^\s@<>()[\]\\,;:"']+@[^\s@<>()[\]\\,;:"']+\.[^\s@]{2,}$/;
-
 async function updateMember(id, data, gestorId) {
   const existing = await getMemberById(id);
   if (!existing) return null;
@@ -99,8 +138,7 @@ async function updateMember(id, data, gestorId) {
     userPatch.name = nome;
   }
   if (data.email !== undefined) {
-    const cleanEmail = String(data.email || '').trim().toLowerCase();
-    if (!EMAIL_MEMBER_RE.test(cleanEmail)) throw erroValidacao('Informe um e-mail válido.');
+    const cleanEmail = validarEmailAluno(data.email);
     if (cleanEmail !== String(existing.email || '').trim().toLowerCase()) {
       const dupMember = await sbFetch('members', {
         query: `academy_id=eq.${encodeURIComponent(existing.academyId)}&email=eq.${encodeURIComponent(cleanEmail)}&limit=1`,
@@ -118,13 +156,10 @@ async function updateMember(id, data, gestorId) {
     }
   }
   // Telefone é opcional no cadastro: "" num aluno que nunca teve telefone não muda nada.
-  const foneVazioSemFone = data.phone !== undefined && !String(data.phone ?? '').trim() && !String(existing.phone || '').trim();
+  const foneVazio = data.phone === null || (typeof data.phone === 'string' && !data.phone.trim());
+  const foneVazioSemFone = foneVazio && !String(existing.phone || '').trim();
   if (data.phone !== undefined && !foneVazioSemFone) {
-    const tel = normalizeOptionalPhone(String(data.phone ?? ''), 'Telefone / WhatsApp');
-    if (tel.error || !tel.value) {
-      throw erroValidacao(tel.error || 'Informe um telefone/WhatsApp válido com DDD (10 ou 11 dígitos).');
-    }
-    patch.phone = tel.value;
+    patch.phone = validarTelefoneAluno(data.phone);
   }
   if (data.accessibilityNeeds !== undefined) {
     exigirConsentimentoAcessibilidade(data.accessibilityNeeds, data.accessibilityConsent);
@@ -132,22 +167,10 @@ async function updateMember(id, data, gestorId) {
     Object.assign(patch, lgpd.montarCamposConsentimento(data, gestorId));
   }
   if (data.status !== undefined) {
-    if (!VALID_MEMBER_STATUSES.includes(data.status)) {
-      throw erroValidacao(`Situação inválida. Use: ${VALID_MEMBER_STATUSES.join(', ')}.`);
-    }
-    patch.status = data.status;
+    patch.status = validarStatusAluno(data.status);
   }
   if (data.plan !== undefined) {
-    const cleanPlan = String(data.plan || '').trim().slice(0, 80);
-    const cfg = await orFallback(
-      sbFetch('financeiro_config', { query: `academy_id=eq.${encodeURIComponent(existing.academyId)}&limit=1`, single: true }),
-      null
-    );
-    const planos = normalizarPlanos(cfg?.planos_lista, cfg || {});
-    if (!planos.some(p => p.nome === cleanPlan)) {
-      throw erroValidacao('Plano inexistente nesta academia.');
-    }
-    patch.plan = cleanPlan;
+    patch.plan = await validarPlanoAluno(existing.academyId, data.plan);
   }
   if (data.planEndDate !== undefined) patch.plan_end_date = data.planEndDate || null;
 

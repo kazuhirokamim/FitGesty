@@ -200,7 +200,7 @@ test('B9: .fg-btn-danger único em fitgesty-ui.css, .fg-acoes em múltiplos bot�
 test('B10: getStatusPresenca conta entradasHoje/saidasHoje (TZ_APP), auto-refresh 30s com visibilityState e 3 tooltips', async () => {
   const al = await db.insertMemberWithLogin(acad.id, {
     name: 'Aluno B10', email: 'aluno-b10@teste.com', password: 'senha123',
-    phone: '00999990010', plan: 'Pro', status: 'Ativo'
+    phone: '00999990010', plan: 'Mensal', status: 'Ativo'
   });
   const tokAl = (await call('POST', '/api/login', { body: { email: 'aluno-b10@teste.com', password: 'senha123' } })).body.token;
 

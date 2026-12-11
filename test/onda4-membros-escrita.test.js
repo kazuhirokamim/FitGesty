@@ -81,3 +81,47 @@ test('item2 erro: senha curta devolve 400 e nao cria usuario; e-mail ja usado po
   assert.equal(dup.status, 409);
   assert.equal(await usuarioDoAluno(m.id), null);
 });
+
+// ── Item 6 ───────────────────────────────────────────────────────────────────
+// POST de aluno usa a MESMA validacao do PUT: e-mail, status, telefone e plano.
+const postAluno = (body) => call('POST', '/api/members', { token: c.tokenGestor, body });
+const contarAlunos = async () => (await db.getMembers(c.acad.id)).length;
+const base = (n) => ({ name: 'Aluno Valida ' + n, email: 'valida' + n + '@teste.com' });
+
+test('item6 feliz: cadastro minimo e completo continuam 201 (telefone normalizado para digitos)', async () => {
+  const minimo = await postAluno(base(1));
+  assert.equal(minimo.status, 201);
+  assert.equal(minimo.body.status, 'Ativo');
+  assert.equal(minimo.body.plan, 'Mensal');
+  const completo = await postAluno({ ...base(2), phone: '(67) 99999-0000', plan: 'Estudante', status: 'Pendente' });
+  assert.equal(completo.status, 201);
+  assert.equal(completo.body.phone, '67999990000');
+  assert.equal(completo.body.plan, 'Estudante');
+  assert.equal(completo.body.status, 'Pendente');
+});
+
+test('item6 erro: e-mail, status, telefone e plano invalidos devolvem 400 e nao gravam aluno', async () => {
+  const antes = await contarAlunos();
+  const casos = [
+    { ...base(3), email: 'nao-e-email' },
+    { ...base(4), status: 'Banido' },
+    { ...base(5), phone: '123' },
+    { ...base(6), phone: 'abc<script>' },
+    { ...base(7), plan: 'Plano Fantasma' },
+    { ...base(8), status: { toString: 1 } }
+  ];
+  for (const caso of casos) {
+    const r = await postAluno(caso);
+    assert.equal(r.status, 400, JSON.stringify(caso) + ' -> ' + r.status);
+  }
+  assert.equal(await contarAlunos(), antes);
+});
+
+test('item6 borda: telefone vazio e status/plano ausentes ou vazios usam os padroes', async () => {
+  const r = await postAluno({ ...base(9), phone: '', status: '', plan: '' });
+  assert.equal(r.status, 201);
+  assert.equal(r.body.phone, '');
+  assert.equal(r.body.status, 'Ativo');
+  assert.equal(r.body.plan, 'Mensal');
+});
+
