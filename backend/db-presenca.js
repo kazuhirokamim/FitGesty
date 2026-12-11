@@ -105,13 +105,28 @@ async function registrarSaidaCatraca({ academyId, alunoId, alunoNome, metodo = '
   return { tipo: 'SAIDA', data_hora: agora };
 }
 
+// Status do painel (chamado a cada 30 s): lê a janela de 36 h (cobre o dia local inteiro e os 3 h de presença),
+// paginada de 1000 em 1000 (teto de 10 páginas; acima disso truncado: true). Antes lia só 1000 linhas e, com
+// movimento grande, contava entradas/saídas de menos e podia perder presentes.
+const JANELA_STATUS_MS = 36 * 60 * 60 * 1000;
+const MAX_PAGINAS_STATUS = 10;
+const TAMANHO_HISTORICO = 25;
+
 async function getStatusPresenca(academyId) {
   if (!academyId || !String(academyId).trim()) {
-    return { totalPresentes: 0, presentesAgora: [], entradasHoje: 0, saidasHoje: 0, historico: [] };
+    return { totalPresentes: 0, presentesAgora: [], entradasHoje: 0, saidasHoje: 0, historico: [], truncado: false };
   }
-  const q = `academy_id=eq.${encodeURIComponent(academyId)}&order=data_hora.desc,id.desc&limit=1000`;
-  const todos = (await sbFetch('acessos', { query: q })) || [];
-  const historico = todos.slice(0, 25);
+  const base = `academy_id=eq.${encodeURIComponent(academyId)}`;
+  const ordem = 'order=data_hora.desc,id.desc';
+  const desde = new Date(Date.now() - JANELA_STATUS_MS).toISOString();
+  const { rows: todos, truncado } = await sbFetchPaginadoInfo('acessos', {
+    query: `${base}&data_hora=gte.${encodeURIComponent(desde)}&${ordem}`,
+    maxPaginas: MAX_PAGINAS_STATUS
+  });
+  // Academia parada (menos de 25 linhas na janela): o histórico mostra as 25 últimas de qualquer data.
+  const historico = todos.length >= TAMANHO_HISTORICO
+    ? todos.slice(0, TAMANHO_HISTORICO)
+    : (await sbFetch('acessos', { query: `${base}&${ordem}&limit=${TAMANHO_HISTORICO}` })) || [];
 
   const hoje = diaLocal(new Date().toISOString());
   let entradasHoje = 0;
@@ -132,7 +147,7 @@ async function getStatusPresenca(academyId) {
     }
   });
 
-  return { totalPresentes: presentesAgora.length, presentesAgora, entradasHoje, saidasHoje, historico };
+  return { totalPresentes: presentesAgora.length, presentesAgora, entradasHoje, saidasHoje, historico, truncado };
 }
 
 // ── ESTATÍSTICAS DE CATRACA & HEATMAP REAL ────────────────────────────────

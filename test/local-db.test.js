@@ -218,3 +218,12 @@ test('POST sem corpo válido gera erro 400', async () => {
 test('PATCH sem corpo válido gera erro 400', async () => {
   await assert.rejects(() => localFetch('users', { method: 'PATCH', query: 'id=eq.1', body: null }), (err) => err.status === 400);
 });
+
+test('ilike no banco local imita o Postgres: _ casa um caractere e % casa qualquer trecho (como *)', async () => {
+  await localFetch('academies', { method: 'POST', body: [{ id: 'a', cidade: 'São Paulo' }, { id: 'b', cidade: 'Sao Paulo' }, { id: 'c', cidade: 'Salvador' }] });
+  const ids = async (padrao) => (await localFetch('academies', { query: 'cidade=ilike.' + encodeURIComponent(padrao) + '&order=id.asc' })).map((r) => r.id);
+  assert.deepEqual(await ids('*s_o paulo*'), ['a', 'b']);
+  assert.deepEqual(await ids('s%'), ['a', 'b', 'c']);
+  assert.deepEqual(await ids('s_o'), [], 'sem curinga nas pontas, casa o texto todo');
+  assert.deepEqual(await ids('*a.o*'), [], 'ponto continua literal (nao e curinga)');
+});

@@ -69,8 +69,9 @@ function renderCatraca(status = {}, stats = {}) {
   setTxt('kpiPresentesSub', presentes > 0 ? `${presentes} aluno(s) treinando agora` : 'Treinando agora');
   setTxt('kpiCatracaPresentes', presentes);
   setTxt('kpiCatracaPresentesSub', presentes > 0 ? `${presentes} aluno(s) treinando agora` : 'Treinando agora');
-  setTxt('kpiCatracaEntradas', entradas);
-  setTxt('kpiCatracaSaidas', saidas);
+  // status.truncado: o servidor bateu no teto de linhas do dia; o número é um mínimo, então vai com "+".
+  setTxt('kpiCatracaEntradas', status.truncado ? `${entradas}+` : entradas);
+  setTxt('kpiCatracaSaidas', status.truncado ? `${saidas}+` : saidas);
   setTxt('kpiAcessosMes', totalAcessosTxt);
   setTxt('heatmap-status-badge', `${totalAcessosTxt} acessos`);
   setTxt('heatmapTotalFoot', `${totalAcessosTxt} acessos registrados`);

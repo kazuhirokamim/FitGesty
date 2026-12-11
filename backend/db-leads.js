@@ -157,11 +157,18 @@ function normalizeCityText(str) {
   return String(str || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 }
 
+// Padrão ilike da cidade, sem acento e sem curingas do usuário: letras que podem ter variante acentuada
+// (a e i o u y c n s z) viram "_" (um caractere qualquer) e tudo que não é letra/número/espaço também. O banco
+// só pré-filtra (barato, com índice de texto não necessário); a comparação exata, sem acento, segue em JS.
+function padraoCidadeIlike(termo) {
+  return `*${termo.replace(/[aeiouycnsz]/g, '_').replace(/[^a-z0-9 _]/g, '_')}*`;
+}
+
 async function searchActiveProAcademiesByCity(cidadeQuery) {
   const termo = normalizeCityText(cidadeQuery);
   if (termo.length < 2) return [];
   const rows = (await sbFetch('academies', {
-    query: 'select=id,name,cidade,uf&plan=eq.Pro&status=eq.Ativa&order=name.asc&limit=500'
+    query: `select=id,name,cidade,uf&plan=eq.Pro&status=eq.Ativa&cidade=ilike.${encodeURIComponent(padraoCidadeIlike(termo))}&order=name.asc&limit=500`
   })) || [];
   const filtradas = [];
   for (const row of rows) {

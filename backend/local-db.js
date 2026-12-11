@@ -70,7 +70,8 @@ function unsupported(op) {
 }
 
 function ilikeToRegex(pattern) {
-  const escaped = pattern.replace(/[.+?^${}()|[\]\\%_]/g, '\\$&').replace(/\*/g, '.*');
+  // Como no Postgres: "*" (PostgREST) e "%" casam qualquer trecho; "_" casa um caractere.
+  const escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/[*%]/g, '.*').replace(/_/g, '.');
   return new RegExp(`^${escaped}$`, 'i');
 }
 

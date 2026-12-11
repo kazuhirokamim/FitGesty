@@ -114,3 +114,14 @@ test('truncado: o painel mostra "+" quando a contagem bateu no teto', async () =
   assert.equal(m.textos['heatmap-status-badge'], '20000+ acessos');
   assert.equal(m.textos.heatmapTotalFoot, '20000+ acessos registrados');
 });
+
+test('status truncado: entradas e saidas de hoje aparecem com "+"; sem truncado, so o numero', async () => {
+  const m = montar();
+  m.ctx.stateMembers = [];
+  m.ctx.renderCatraca({ totalPresentes: 1, historico: [], entradasHoje: 10000, saidasHoje: 9000, truncado: true }, {});
+  assert.equal(m.textos.kpiCatracaEntradas, '10000+');
+  assert.equal(m.textos.kpiCatracaSaidas, '9000+');
+  m.ctx.renderCatraca({ totalPresentes: 1, historico: [], entradasHoje: 3, saidasHoje: 2 }, {});
+  assert.equal(m.textos.kpiCatracaEntradas, 3);
+  assert.equal(m.textos.kpiCatracaSaidas, 2);
+});
