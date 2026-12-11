@@ -507,6 +507,7 @@ section[id] { scroll-margin-top: 5.5rem; }
 
 /* Página própria de privacidade (LGPD) */
 .lp-privacidade-pagina { padding-block: 3rem; }
+.lp-privacidade-aviso { margin: 1.75rem 0; padding-top: 1.25rem; border-top: 1px solid var(--fg-border-strong); }
 .lp-privacidade-direitos { margin: 1rem 0 0; padding-left: 1.25rem; display: grid; gap: 0.4rem; color: var(--fg-text-sec); }
 .lp-privacidade-erro { min-height: 1.5rem; color: var(--fg-danger); font-weight: 600; }
 .lp-privacidade-resultado { margin-top: 1.25rem; padding: 1rem 1.15rem; background: var(--fg-surface); border: 1px solid var(--fg-border-strong); border-radius: var(--fg-radius-sm); color: var(--fg-text); }
