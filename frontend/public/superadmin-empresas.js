@@ -11,6 +11,12 @@
     'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO'
   ];
 
+  // Escape de HTML do próprio módulo (fallback quando o contexto não fornece o seu): nulo vira vazio, 0 vira "0".
+  function escaparHtml(valor) {
+    return String(valor == null ? '' : valor).replace(/[&<>"']/g, (c) =>
+      ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
   let prevFocusDrawer = null;
   let academyAbertaId = null;
   let academiasAtuais = [];
@@ -69,7 +75,7 @@
   function renderEmpresas(academies, ctx) {
     academiasAtuais = Array.isArray(academies) ? academies : [];
     ctxAtual = ctx || ctxAtual;
-    const escapeHtml = (ctxAtual && ctxAtual.escapeHtml) || (v => String(v || ''));
+    const escapeHtml = (ctxAtual && ctxAtual.escapeHtml) || escaparHtml;
 
     const q = (document.getElementById('buscaSaAcad')?.value || '').toLowerCase();
     const planoF = document.getElementById('saFiltroPlano')?.value || '';
