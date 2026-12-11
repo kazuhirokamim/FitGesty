@@ -10,7 +10,6 @@
 */
 
 const http = require('node:http');
-const fs = require('node:fs');
 const path = require('node:path');
 const db = require('./db');
 const security = require('./security');
@@ -24,6 +23,7 @@ const superadminRoutes = require('./routes/superadmin-routes');
 const alunoRoutes = require('./routes/aluno-routes');
 const gestaoRoutes = require('./routes/gestao-routes');
 const crudRoutes = require('./routes/crud-routes');
+const { sendStatic: sendFile } = require('./static-files');
 
 const PORT = Number(process.env.PORT || 3000);
 const ROOT = path.resolve(__dirname, '..');
@@ -32,26 +32,6 @@ const FONTS_DIR = path.join(PUBLIC_DIR, 'assets', 'fonts');
 
 // Rotas que exigem sessão, na ordem de despacho. Cada módulo devolve true quando tratou a requisição.
 const SESSION_ROUTES = [superadminRoutes, alunoRoutes, gestaoRoutes, crudRoutes];
-
-const CONTENT_TYPES = {
-  '.html': 'text/html; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-  '.js': 'application/javascript; charset=utf-8',
-  '.json': 'application/json; charset=utf-8',
-  '.png': 'image/png',
-  '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg',
-  '.webp': 'image/webp',
-  '.gif': 'image/gif',
-  '.ico': 'image/x-icon',
-  '.svg': 'image/svg+xml',
-  '.woff2': 'font/woff2',
-  '.woff': 'font/woff',
-  '.ttf': 'font/ttf',
-  '.otf': 'font/otf',
-  '.txt': 'text/plain; charset=utf-8',
-  '.md': 'text/plain; charset=utf-8'
-};
 
 // Páginas protegidas -> perfis que o portão de HTML aceita (o cookie só serve a este portão;
 // a revalidação de verdade acontece no auth-guard.js via /api/auth/me com o Bearer da aba).
@@ -70,53 +50,8 @@ const CLEAN_ROUTES = {
   '/login': '/login.html'
 };
 
-const IMAGENS_CACHEAVEIS = new Set(['.jpg', '.jpeg', '.png', '.svg', '.webp', '.ico']);
-
-function sendStatic(res, filePath, req = null) {
-  const ext = path.extname(filePath).toLowerCase();
-  fs.readFile(filePath, (err, content) => {
-    if (err) {
-      res.writeHead(STATUS.NOT_FOUND, { 'Content-Type': 'text/plain; charset=utf-8' });
-      res.end('Arquivo não encontrado');
-      return;
-    }
-    // Segurança (CSP, nosniff, X-Frame-Options...) já foi aplicada via setHeader no início da requisição.
-    const isFontWoff2 = ext === '.woff2' && filePath.startsWith(FONTS_DIR + path.sep);
-    if (isFontWoff2) {
-      if (typeof res.removeHeader === 'function') res.removeHeader('Pragma');
-      res.writeHead(STATUS.OK, {
-        'Content-Type': CONTENT_TYPES[ext] || 'application/octet-stream',
-        'Cache-Control': 'public, max-age=2592000'
-      });
-    } else if (ext === '.js' || ext === '.css') {
-      // Revalida a cada uso (no-cache + ETag): o navegador recebe 304 quando o arquivo não mudou.
-      const etag = '"' + require('crypto').createHash('sha1').update(content).digest('base64url').slice(0, 20) + '"';
-      if (req && req.headers && req.headers['if-none-match'] === etag) {
-        res.writeHead(304, { 'ETag': etag, 'Cache-Control': 'no-cache' });
-        res.end();
-        return;
-      }
-      res.writeHead(STATUS.OK, {
-        'Content-Type': CONTENT_TYPES[ext] || 'application/octet-stream',
-        'Cache-Control': 'no-cache',
-        'ETag': etag
-      });
-    } else if (IMAGENS_CACHEAVEIS.has(ext)) {
-      // Imagens estáticas da landing: 1 dia de cache (HTML e JSON seguem no-store).
-      res.writeHead(STATUS.OK, {
-        'Content-Type': CONTENT_TYPES[ext] || 'application/octet-stream',
-        'Cache-Control': 'public, max-age=86400'
-      });
-    } else {
-      res.writeHead(STATUS.OK, {
-        'Content-Type': CONTENT_TYPES[ext] || 'application/octet-stream',
-        'Cache-Control': security.NO_STORE,
-        'Pragma': 'no-cache'
-      });
-    }
-    res.end(content);
-  });
-}
+// Estáticos: cache por arquivo (mtime/size) e compressão br/gzip em backend/static-files.js.
+const sendStatic = (res, filePath, req = null) => sendFile(res, filePath, req, { fontsDir: FONTS_DIR });
 
 const WEBAUTHN_COM_SESSAO = /^\/api\/webauthn\/(register-options|register-verify|credenciais)(\/|$)/;
 
