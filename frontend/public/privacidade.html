@@ -52,7 +52,7 @@
             <li><strong>Biometria:</strong> a entrada por biometria usa o recurso do seu aparelho (passkey, padrão WebAuthn): a digital ou o rosto ficam no aparelho e nunca chegam até nós. Guardamos apenas a credencial da passkey (identificador da credencial, chave pública, contador de uso e um identificador aleatório), o nome resumido do aparelho (por exemplo, &quot;iPhone • Safari&quot;) e as datas de cadastro e de último uso. Quando o seu cadastro é excluído, ou a senha é trocada, essas credenciais são apagadas.</li>
             <li><strong>Quem decide sobre os dados:</strong> a sua academia é a controladora. A FitGesty é a operadora: fornece o sistema, e a equipe da plataforma pode consultar e excluir os dados para manter o serviço.</li>
             <li><strong>Os seus direitos:</strong> acesso, correção e exclusão dos seus dados, entre outros previstos no art. 18 da LGPD.</li>
-            <li><strong>Como exercer:</strong> procure a recepção da sua academia ou use o formulário desta página.</li>
+            <li><strong>Como exercer:</strong> procure a recepção da sua academia, que é a controladora dos seus dados, ou use o formulário desta página informando o nome da sua academia: a equipe da FitGesty (operadora) recebe o pedido e o repassa à academia indicada para a resposta.</li>
             <li><strong>Por quanto tempo:</strong> enquanto você for aluno. Quando o seu cadastro é excluído, apagamos o seu login, os treinos, as presenças, a biometria e o eventual contato de interesse.</li>
           </ul>
         </section>
@@ -65,6 +65,10 @@
           <label class="lp-privacidade-campo" for="privContato">
             <span>WhatsApp com DDD ou e-mail usado no cadastro</span>
             <input id="privContato" name="contato" type="text" required maxlength="160" autocomplete="off">
+          </label>
+          <label class="lp-privacidade-campo" for="privAcademia">
+            <span>Nome da sua academia (se você é aluno)</span>
+            <input id="privAcademia" name="academia" type="text" maxlength="80" autocomplete="off">
           </label>
           <fieldset class="lp-privacidade-opcoes">
             <legend>O que você quer?</legend>

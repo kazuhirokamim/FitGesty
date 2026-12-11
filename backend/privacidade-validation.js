@@ -6,6 +6,7 @@
 */
 
 const TIPOS_PEDIDO = ['acesso', 'correcao', 'exclusao'];
+const ACADEMIA_MAX = 80;
 const PRIVACIDADE_STATUS = ['aberto', 'em_analise', 'concluido'];
 
 function validatePedidoPrivacidade(payload) {
@@ -31,12 +32,25 @@ function validatePedidoPrivacidade(payload) {
   if (observacao.length > 500) {
     return { error: 'A observação deve ter no máximo 500 caracteres.' };
   }
+  // Academia (opcional): a academia é a controladora dos dados do aluno, então o pedido a identifica. A tabela
+  // não tem coluna própria (sem mudança de schema): vai como prefixo "Academia: X" do texto do pedido.
+  if (p.academia !== undefined && p.academia !== null && typeof p.academia !== 'string') {
+    return { error: 'Informe o nome da academia como texto.' };
+  }
+  const academia = String(p.academia || '').replace(/\s+/g, ' ').trim();
+  if (academia.length > ACADEMIA_MAX) {
+    return { error: `O nome da academia deve ter no máximo ${ACADEMIA_MAX} caracteres.` };
+  }
+  const texto = academia ? `Academia: ${academia}${observacao ? ` | ${observacao}` : ''}` : observacao;
+  if (texto.length > 500) {
+    return { error: 'A mensagem, somada ao nome da academia, deve ter no máximo 500 caracteres.' };
+  }
   return {
     value: {
       nome,
       contato: ehEmail ? contato.toLowerCase() : digitos,
       tipo: p.tipo,
-      observacao: observacao || null
+      observacao: texto || null
     }
   };
 }

@@ -31,6 +31,7 @@
         nome: dados.get('nome') || '',
         contato: dados.get('contato') || '',
         tipo: dados.get('tipo') || '',
+        academia: dados.get('academia') || '',
         observacao: dados.get('observacao') || ''
       };
       erro.textContent = '';
