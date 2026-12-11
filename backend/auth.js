@@ -90,6 +90,16 @@ function passwordFingerprint(passwordHash) {
   return crypto.createHash('sha256').update(`pv1:${passwordHash}`).digest('hex').slice(0, 16);
 }
 
+// Impressão digital da credencial do Login Mestre (SUPER_ADMIN_EMAIL + SUPER_ADMIN_PASSWORD do ambiente).
+// HMAC com o segredo do servidor: quem tem só o JWT não consegue testar senhas offline contra o `pv`.
+// Sem as duas variáveis devolve undefined (o Login Mestre está desativado).
+function superadminFingerprint(env = process.env) {
+  const email = String(env.SUPER_ADMIN_EMAIL || '').trim().toLowerCase();
+  const senha = String(env.SUPER_ADMIN_PASSWORD || '').trim();
+  if (!email || !senha) return undefined;
+  return crypto.createHmac('sha256', JWT_SECRET).update(`pv-sa1:${email}\n${senha}`).digest('hex').slice(0, 16);
+}
+
 function generateToken(payload, expiresInSeconds = DEFAULT_EXP_SECONDS) {
   const header = { alg: 'HS256', typ: 'JWT' };
   const exp = Math.floor(Date.now() / 1000) + expiresInSeconds;
@@ -153,6 +163,7 @@ module.exports = {
   revokedCount,
   MAX_REVOKED,
   passwordFingerprint,
+  superadminFingerprint,
   resolveJwtSecret,
   JWT_SECRET
 };

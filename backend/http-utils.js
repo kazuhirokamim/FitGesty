@@ -184,6 +184,13 @@ async function sessionSubjectsExist(session, db, t) {
 // Retorna { ok: true } ou { ok: false, status, error }: 403 academia suspensa; 401 usuário/membro excluído.
 // Superadmin, demonstração e sessão sem academia passam sem consulta.
 async function checkAcademyActive(session, { now = Date.now, db = require('./db') } = {}) {
+  // Login Mestre: o token vale só enquanto a credencial do ambiente (SUPER_ADMIN_*) for a mesma que o emitiu.
+  // Rotacionou a senha/e-mail, removeu as variáveis ou o token é anterior ao `pv`: 401 (fail-closed).
+  if (session && session.userId === 'superadmin-master' && session.role === 'superadmin') {
+    const atual = auth.superadminFingerprint();
+    if (!atual || session.pv !== atual) return { ok: false, status: STATUS.UNAUTHORIZED, error: 'Sessão inválida ou expirada.' };
+    return { ok: true };
+  }
   if (!session || session.role === 'superadmin' || session.isDemo === true || !session.academyId) {
     return { ok: true };
   }

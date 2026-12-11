@@ -79,6 +79,9 @@ test('S1: masterBootstrapAllowed exige as duas variáveis em qualquer ambiente',
 });
 
 test('S1: com SUPER_ADMIN_* no ambiente, initDb cria o superadmin informado', async () => {
+  // Restaura o ambiente do before(): o token do mestre emitido la so vale com a credencial que o emitiu.
+  const emailAntes = process.env.SUPER_ADMIN_EMAIL;
+  const senhaAntes = process.env.SUPER_ADMIN_PASSWORD;
   process.env.SUPER_ADMIN_EMAIL = 'dono-seg@teste.com';
   process.env.SUPER_ADMIN_PASSWORD = 'dono-seg-12345';
   try {
@@ -87,8 +90,8 @@ test('S1: com SUPER_ADMIN_* no ambiente, initDb cria o superadmin informado', as
     assert.equal(u.role, 'superadmin');
     assert.equal(await db.getUserByEmail('mestre@fitgesty.com'), null);
   } finally {
-    delete process.env.SUPER_ADMIN_EMAIL;
-    delete process.env.SUPER_ADMIN_PASSWORD;
+    if (emailAntes === undefined) delete process.env.SUPER_ADMIN_EMAIL; else process.env.SUPER_ADMIN_EMAIL = emailAntes;
+    if (senhaAntes === undefined) delete process.env.SUPER_ADMIN_PASSWORD; else process.env.SUPER_ADMIN_PASSWORD = senhaAntes;
   }
 });
 

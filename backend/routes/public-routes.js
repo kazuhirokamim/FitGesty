@@ -134,6 +134,7 @@ async function autenticarLogin(req, res, { cleanEmail, cleanPassword, selectedAc
       academyName: 'FitGesty Master',
       role: 'superadmin',
       amr: 'pwd',
+      pv: auth.superadminFingerprint(), // rotação da credencial do ambiente derruba este token (ver checkAcademyActive)
       isDemo: false
     });
 
