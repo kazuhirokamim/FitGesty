@@ -2,8 +2,10 @@
   Presença & catraca (isolada por academia): entradas, saídas, status e estatísticas.
 */
 
-const { sbFetch, TZ_APP, JANELA_PRESENCA_MS, diaLocal } = require('./db-core');
+const { sbFetch, sbFetchPaginado, TZ_APP, JANELA_PRESENCA_MS, diaLocal } = require('./db-core');
 const { getMembers } = require('./db-membros');
+
+const MAX_PAGINAS_CATRACA = 20;
 
 // Formatador criado uma vez (por chamada custa ~95 µs). Mesmas opções do toLocaleString antigo.
 const FMT_HORA_LOCAL = new Intl.DateTimeFormat('en-US', {
@@ -137,7 +139,12 @@ async function getStatusPresenca(academyId) {
 async function getEstatisticasCatraca(academyId) {
   const [members, acessos] = await Promise.all([
     getMembers(academyId),
-    sbFetch('acessos', { query: `academy_id=eq.${encodeURIComponent(academyId)}&order=id.desc&limit=1500` })
+    // Só ENTRADAs (é o que o heatmap e o ranking usam), da mais recente para a mais antiga, paginadas de 1000 em
+    // 1000 (antes: corte silencioso em 1500 linhas). Teto de 20 páginas (20.000 entradas) para o custo ter limite.
+    sbFetchPaginado('acessos', {
+      query: `academy_id=eq.${encodeURIComponent(academyId)}&tipo=eq.ENTRADA&order=data_hora.desc,id.desc`,
+      maxPaginas: MAX_PAGINAS_CATRACA
+    })
   ]);
 
   const entradas = (acessos || []).filter(a => a.tipo === 'ENTRADA');
