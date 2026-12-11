@@ -6,6 +6,35 @@ const { sbFetch, sbFetchPaginadoInfo, TZ_APP, JANELA_PRESENCA_MS, diaLocal } = r
 const { getMembers } = require('./db-membros');
 
 const MAX_PAGINAS_CATRACA = 20;
+const MAX_ACADEMIAS_CACHE = 200;
+
+// Cache em memória por academia que guarda a PROMESSA (resultado pronto, não as linhas): chamadas simultâneas
+// compartilham UMA busca. Falha não fica em cache. Tamanho limitado (descarta vencidas e depois as mais antigas).
+// invalidar(academyId) apaga a entrada daquela academia (exclusão de titular/academia, nova presença).
+function criarCachePorAcademia(ttlMs, calcular) {
+  const entradas = new Map();
+  function obter(academyId) {
+    const agora = Date.now();
+    const chave = String(academyId);
+    const hit = entradas.get(chave);
+    if (hit && hit.expira > agora) return hit.promessa;
+
+    const promessa = calcular(academyId);
+    const entrada = { expira: agora + ttlMs, promessa };
+    entradas.delete(chave);
+    for (const [k, v] of entradas) if (v.expira <= agora) entradas.delete(k);
+    while (entradas.size >= MAX_ACADEMIAS_CACHE) entradas.delete(entradas.keys().next().value);
+    entradas.set(chave, entrada);
+    promessa.catch(() => { if (entradas.get(chave) === entrada) entradas.delete(chave); });
+    return promessa;
+  }
+  return {
+    obter,
+    invalidar: (academyId) => { entradas.delete(String(academyId)); },
+    limpar: () => entradas.clear(),
+    tamanho: () => entradas.size
+  };
+}
 
 // Formatador criado uma vez (por chamada custa ~95 µs). Mesmas opções do toLocaleString antigo.
 const FMT_HORA_LOCAL = new Intl.DateTimeFormat('en-US', {
@@ -51,18 +80,20 @@ async function registrarEntradaApp({ academyId, alunoId, alunoNome, dataHora }) 
     }
   }
   const agora = dataHora ? new Date(dataHora).toISOString() : new Date().toISOString();
-  await sbFetch('acessos', {
-    method: 'POST',
-    single: true,
-    body: {
-      academy_id: academyId,
-      aluno_id: alunoId,
-      aluno_nome: alunoNome,
-      tipo: 'ENTRADA',
-      metodo: 'app',
-      data_hora: agora
-    }
-  });
+  try {
+    await sbFetch('acessos', {
+      method: 'POST',
+      single: true,
+      body: {
+        academy_id: academyId,
+        aluno_id: alunoId,
+        aluno_nome: alunoNome,
+        tipo: 'ENTRADA',
+        metodo: 'app',
+        data_hora: agora
+      }
+    });
+  } finally { cacheStatus.invalidar(academyId); }
   return { registrada: true, jaPresente: false, desde: agora };
 }
 
@@ -73,35 +104,39 @@ async function registrarPresencaBiometrica({ academyId, alunoId, alunoNome }) {
     return { registrada: false, jaPresente: true, desde: ultimo.data_hora };
   }
   const agora = new Date().toISOString();
-  await sbFetch('acessos', {
-    method: 'POST',
-    single: true,
-    body: {
-      academy_id: academyId,
-      aluno_id: alunoId,
-      aluno_nome: alunoNome,
-      tipo: 'ENTRADA',
-      metodo: 'biometria-login',
-      data_hora: agora
-    }
-  });
+  try {
+    await sbFetch('acessos', {
+      method: 'POST',
+      single: true,
+      body: {
+        academy_id: academyId,
+        aluno_id: alunoId,
+        aluno_nome: alunoNome,
+        tipo: 'ENTRADA',
+        metodo: 'biometria-login',
+        data_hora: agora
+      }
+    });
+  } finally { cacheStatus.invalidar(academyId); }
   return { registrada: true, jaPresente: false, desde: agora };
 }
 
 async function registrarSaidaCatraca({ academyId, alunoId, alunoNome, metodo = 'finalizar-treino', dataHora }) {
   const agora = dataHora ? new Date(dataHora).toISOString() : new Date().toISOString();
-  await sbFetch('acessos', {
-    method: 'POST',
-    single: true,
-    body: {
-      academy_id: academyId,
-      aluno_id: alunoId,
-      aluno_nome: alunoNome,
-      tipo: 'SAIDA',
-      metodo,
-      data_hora: agora
-    }
-  });
+  try {
+    await sbFetch('acessos', {
+      method: 'POST',
+      single: true,
+      body: {
+        academy_id: academyId,
+        aluno_id: alunoId,
+        aluno_nome: alunoNome,
+        tipo: 'SAIDA',
+        metodo,
+        data_hora: agora
+      }
+    });
+  } finally { cacheStatus.invalidar(academyId); }
   return { tipo: 'SAIDA', data_hora: agora };
 }
 
@@ -112,21 +147,31 @@ const JANELA_STATUS_MS = 36 * 60 * 60 * 1000;
 const MAX_PAGINAS_STATUS = 10;
 const TAMANHO_HISTORICO = 25;
 
-async function getStatusPresenca(academyId) {
+// Cache curto (15 s, menor que o poll de 30 s: cada poll vê dado novo) por academia, com coalescência.
+const TTL_STATUS_MS = 15 * 1000;
+// Só as colunas que o painel usa (presentes, contagens do dia e a tabela do histórico).
+const COLUNAS_STATUS = 'id,aluno_id,aluno_nome,tipo,data_hora,metodo';
+const cacheStatus = criarCachePorAcademia(TTL_STATUS_MS, calcularStatusPresenca);
+
+function getStatusPresenca(academyId) {
   if (!academyId || !String(academyId).trim()) {
-    return { totalPresentes: 0, presentesAgora: [], entradasHoje: 0, saidasHoje: 0, historico: [], truncado: false };
+    return Promise.resolve({ totalPresentes: 0, presentesAgora: [], entradasHoje: 0, saidasHoje: 0, historico: [], truncado: false });
   }
+  return cacheStatus.obter(academyId);
+}
+
+async function calcularStatusPresenca(academyId) {
   const base = `academy_id=eq.${encodeURIComponent(academyId)}`;
   const ordem = 'order=data_hora.desc,id.desc';
   const desde = new Date(Date.now() - JANELA_STATUS_MS).toISOString();
   const { rows: todos, truncado } = await sbFetchPaginadoInfo('acessos', {
-    query: `${base}&data_hora=gte.${encodeURIComponent(desde)}&${ordem}`,
+    query: `select=${COLUNAS_STATUS}&${base}&data_hora=gte.${encodeURIComponent(desde)}&${ordem}`,
     maxPaginas: MAX_PAGINAS_STATUS
   });
   // Academia parada (menos de 25 linhas na janela): o histórico mostra as 25 últimas de qualquer data.
   const historico = todos.length >= TAMANHO_HISTORICO
     ? todos.slice(0, TAMANHO_HISTORICO)
-    : (await sbFetch('acessos', { query: `${base}&${ordem}&limit=${TAMANHO_HISTORICO}` })) || [];
+    : (await sbFetch('acessos', { query: `select=${COLUNAS_STATUS}&${base}&${ordem}&limit=${TAMANHO_HISTORICO}` })) || [];
 
   const hoje = diaLocal(new Date().toISOString());
   let entradasHoje = 0;
@@ -156,29 +201,28 @@ async function getStatusPresenca(academyId) {
 // 20 páginas = 20.000 entradas; acima disso a resposta vem com truncado: true, sem corte silencioso).
 const JANELA_ESTATISTICAS_DIAS = 30;
 const TTL_ESTATISTICAS_MS = 60 * 1000;
-const MAX_ACADEMIAS_CACHE = 200;
 
-// Cache em memória por academia (guarda só o resultado pronto, não as linhas). Guarda a promessa, então
-// chamadas simultâneas compartilham UMA busca. Falha não fica em cache. Tamanho limitado (descarta a mais antiga).
-const cacheEstatisticas = new Map();
+const cacheEstatisticas = criarCachePorAcademia(TTL_ESTATISTICAS_MS, calcularEstatisticasCatraca);
 
-function limparCacheEstatisticas() { cacheEstatisticas.clear(); }
-function tamanhoCacheEstatisticas() { return cacheEstatisticas.size; }
+function limparCacheEstatisticas() { cacheEstatisticas.limpar(); }
+function tamanhoCacheEstatisticas() { return cacheEstatisticas.tamanho(); }
+function limparCacheStatus() { cacheStatus.limpar(); }
+function tamanhoCacheStatus() { return cacheStatus.tamanho(); }
+
+// Chamada pelas exclusões (titular e academia, db-lgpd): sem isto o painel seguiria mostrando por até 60 s
+// (estatísticas) o nome e os acessos de quem acabou de ser apagado. Sem academia conhecida, limpa tudo.
+function invalidarCachesPresenca(academyId) {
+  if (academyId === undefined || academyId === null || String(academyId) === '') {
+    cacheEstatisticas.limpar();
+    cacheStatus.limpar();
+    return;
+  }
+  cacheEstatisticas.invalidar(academyId);
+  cacheStatus.invalidar(academyId);
+}
 
 function getEstatisticasCatraca(academyId) {
-  const agora = Date.now();
-  const chave = String(academyId);
-  const hit = cacheEstatisticas.get(chave);
-  if (hit && hit.expira > agora) return hit.promessa;
-
-  const promessa = calcularEstatisticasCatraca(academyId);
-  const entrada = { expira: agora + TTL_ESTATISTICAS_MS, promessa };
-  cacheEstatisticas.delete(chave);
-  for (const [k, v] of cacheEstatisticas) if (v.expira <= agora) cacheEstatisticas.delete(k);
-  while (cacheEstatisticas.size >= MAX_ACADEMIAS_CACHE) cacheEstatisticas.delete(cacheEstatisticas.keys().next().value);
-  cacheEstatisticas.set(chave, entrada);
-  promessa.catch(() => { if (cacheEstatisticas.get(chave) === entrada) cacheEstatisticas.delete(chave); });
-  return promessa;
+  return cacheEstatisticas.obter(academyId);
 }
 
 async function calcularEstatisticasCatraca(academyId) {
@@ -254,5 +298,8 @@ module.exports = {
   getStatusPresenca,
   getEstatisticasCatraca,
   limparCacheEstatisticas,
-  tamanhoCacheEstatisticas
+  tamanhoCacheEstatisticas,
+  limparCacheStatus,
+  tamanhoCacheStatus,
+  invalidarCachesPresenca
 };

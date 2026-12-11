@@ -13,7 +13,7 @@ process.env.APP_TZ = 'America/Sao_Paulo';
 
 const { test, beforeEach, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
-const { getStatusPresenca } = require('../backend/db-presenca');
+const { getStatusPresenca, limparCacheStatus } = require('../backend/db-presenca');
 const { searchActiveProAcademiesByCity } = require('../backend/db-leads');
 
 const HORA = 60 * 60 * 1000;
@@ -23,6 +23,7 @@ let tabelas; let chamadas; let agora;
 // Imita o PostgREST: eq, ilike (* e _ como curingas), gte, order, limit/offset, tetos de 1000 linhas.
 const casa = (padrao, valor) => new RegExp(`^${padrao.replace(/[.+?^${}()|[\]\\%]/g, '\\$&').replace(/\*/g, '.*').replace(/_/g, '.')}$`, 'i').test(String(valor));
 beforeEach(() => {
+  limparCacheStatus(); // o status tem cache de 15 s por academia: cada teste parte do zero
   agora = realNow();
   Date.now = () => agora;
   tabelas = {};
@@ -103,6 +104,7 @@ test('status erro/teto: historico gigante volta com truncado: true; falha do ban
   assert.equal(doAcesso().length, 10);
   assert.equal(r.truncado, true);
 
+  limparCacheStatus(); // a 1a chamada ficou em cache: a falha so aparece numa busca nova
   global.fetch = async () => ({ ok: false, status: 500, text: async () => JSON.stringify({ message: 'banco fora' }) });
   await assert.rejects(() => getStatusPresenca('ac'), /banco fora/);
 
