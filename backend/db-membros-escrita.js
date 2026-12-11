@@ -37,6 +37,15 @@ function validarEmailAluno(raw) {
   return cleanEmail;
 }
 
+const NOME_MAX = 120;
+// Nome do aluno: texto, 2 a 120 caracteres (mesma regra no POST e no PUT; objeto/numero/gigante = 400).
+function validarNomeAluno(raw) {
+  const nome = typeof raw === 'string' ? raw.trim() : '';
+  if (nome.length < 2) throw erroValidacao('Informe o nome do aluno (mínimo 2 caracteres).');
+  if (nome.length > NOME_MAX) throw erroValidacao(`O nome do aluno deve ter no máximo ${NOME_MAX} caracteres.`);
+  return nome;
+}
+
 function validarStatusAluno(status) {
   if (!VALID_MEMBER_STATUSES.includes(status)) {
     throw erroValidacao(`Situação inválida. Use: ${VALID_MEMBER_STATUSES.join(', ')}.`);
@@ -65,6 +74,7 @@ async function validarPlanoAluno(academyId, plan) {
 }
 
 async function insertMemberWithLogin(academyId, data, gestorId) {
+  const nome = validarNomeAluno(data.name);
   const cleanEmail = validarEmailAluno(data.email);
   const senha = String(data.password || '').trim();
   if (senha && senha.length < SENHA_MIN) throw erroValidacao(`A senha do aluno deve ter no mínimo ${SENHA_MIN} caracteres.`);
@@ -92,7 +102,7 @@ async function insertMemberWithLogin(academyId, data, gestorId) {
     body: {
       id: memberId,
       academy_id: academyId,
-      name: data.name,
+      name: nome,
       email: cleanEmail,
       phone,
       plan,
@@ -111,7 +121,7 @@ async function insertMemberWithLogin(academyId, data, gestorId) {
         single: true,
         body: {
           id: crypto.randomUUID(),
-          name: data.name,
+          name: nome,
           email: cleanEmail,
           password_hash: await hashPasswordAsync(senha),
           role: 'aluno',
@@ -136,10 +146,10 @@ async function updateMember(id, data, gestorId) {
 
   const patch = { updated_at: new Date().toISOString() };
   const userPatch = {};
+  let emailParaReconciliar = null; // e-mail igual ao de members: users pode ter ficado para tras (falha antiga)
 
   if (data.name !== undefined) {
-    const nome = String(data.name || '').trim().slice(0, 120);
-    if (nome.length < 2) throw erroValidacao('Informe o nome do aluno (mínimo 2 caracteres).');
+    const nome = validarNomeAluno(data.name);
     patch.name = nome;
     userPatch.name = nome;
   }
@@ -159,6 +169,8 @@ async function updateMember(id, data, gestorId) {
       }
       patch.email = cleanEmail;
       userPatch.email = cleanEmail;
+    } else {
+      emailParaReconciliar = cleanEmail;
     }
   }
   // Telefone é opcional no cadastro: "" num aluno que nunca teve telefone não muda nada.
@@ -191,11 +203,22 @@ async function updateMember(id, data, gestorId) {
   let linkedUser = null;
   let prevUserSnapshot = null;
   let createdUser = null;
-  if (Object.keys(userPatch).length > 0) {
+  if (Object.keys(userPatch).length > 0 || emailParaReconciliar) {
     linkedUser = await sbFetch('users', {
       query: `member_id=eq.${encodeURIComponent(id)}&academy_id=eq.${encodeURIComponent(existing.academyId)}&limit=1`,
       single: true
     });
+    if (linkedUser && emailParaReconciliar && !userPatch.email
+        && String(linkedUser.email || '').trim().toLowerCase() !== emailParaReconciliar) {
+      const dono = await getUserByEmail(emailParaReconciliar);
+      if (dono && String(dono.id) !== String(linkedUser.id)) {
+        throw Object.assign(new Error(MSG_EMAIL_INDISPONIVEL), { statusCode: 409 });
+      }
+      userPatch.email = emailParaReconciliar;
+    }
+    if (linkedUser && Object.keys(userPatch).length === 0) {
+      linkedUser = null; // nada a gravar em users
+    }
     if (linkedUser) {
       prevUserSnapshot = {
         name: linkedUser.name,
@@ -232,6 +255,13 @@ async function updateMember(id, data, gestorId) {
     }
   }
 
+  // Snapshot de members só quando há passo posterior que pode falhar (apagar passkeys): permite desfazer tudo.
+  let membroAntes = null;
+  let membroGravado = false;
+  if (linkedUser && userPatch.password_hash) {
+    membroAntes = await sbFetch('members', { query: `id=eq.${encodeURIComponent(id)}&limit=1`, single: true });
+  }
+
   try {
     const row = await sbFetch('members', {
       method: 'PATCH',
@@ -239,11 +269,21 @@ async function updateMember(id, data, gestorId) {
       single: true,
       body: patch
     });
+    membroGravado = true;
     // Senha trocada = credenciais antigas (passkeys WebAuthn) deixam de valer: quem tinha a senha antiga
     // ou um aparelho cadastrado com ela não segue entrando. Só depois de a troca ter sido gravada.
     if (linkedUser && userPatch.password_hash) await lgpd.apagarBiometriasDosUsuarios([linkedUser]);
     return mapMember(row);
   } catch (err) {
+    if (membroGravado && membroAntes) {
+      // Falha depois de gravar members (ex.: ao apagar as passkeys): devolve members ao estado anterior,
+      // junto com users abaixo, para a operação ser repetível sem deixar e-mail/nome divergentes.
+      const volta = {};
+      for (const k of Object.keys(patch)) volta[k] = membroAntes[k] === undefined ? null : membroAntes[k];
+      await sbFetch('members', {
+        method: 'PATCH', query: `id=eq.${encodeURIComponent(id)}`, single: true, body: volta
+      }).catch(() => {});
+    }
     if (linkedUser && prevUserSnapshot) {
       await sbFetch('users', {
         method: 'PATCH',
