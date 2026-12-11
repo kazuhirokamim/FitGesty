@@ -47,10 +47,16 @@ test('borda: sem espaco global, quem revoga so afeta a si mesmo (marca por usuar
   const inocente = tok('inocente-global', 'admin');
   // enche o teto global com usuarios distintos (cada um dentro da propria cota)
   const longo = 7 * 24 * 3600;
-  for (let i = 0; auth.revokedCount() < auth.MAX_REVOKED; i++) {
-    auth.revokeToken(tok('u-global-' + i, 'aluno', longo));
+  // Laco com teto: se a invariante (cada revogacao ocupa 1 vaga da lista) regredir, o teste FALHA em vez de travar o npm test.
+  const teto = auth.MAX_REVOKED + 10;
+  let iteracoes = 0;
+  while (auth.revokedCount() < auth.MAX_REVOKED && iteracoes < teto) {
+    auth.revokeToken(tok('u-global-' + iteracoes, 'aluno', longo));
+    iteracoes++;
   }
-  assert.equal(auth.revokedCount(), auth.MAX_REVOKED);
+  assert.equal(auth.revokedCount(), auth.MAX_REVOKED,
+    `a lista global deveria encher em ate ${auth.MAX_REVOKED} revogacoes (rodou ${iteracoes}; contagem ${auth.revokedCount()})`);
+  assert.ok(iteracoes <= auth.MAX_REVOKED, `cada revogacao de usuario distinto ocupa 1 vaga: ${iteracoes} iteracoes`);
   const outro = tok('quase-no-limite', 'aluno', longo);
   assert.equal(auth.revokeToken(outro), true, 'revoga mesmo com a lista global cheia');
   assert.equal(auth.verifyToken(outro), null);
