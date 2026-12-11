@@ -7,6 +7,7 @@ const {
   sbFetch, orFallback, colAusente, isMissingTable,
   erroValidacao, tabelaAusente, TZ_APP, JANELA_PRESENCA_MS
 } = require('./db-core');
+const { emSerie } = require('./fila-por-chave');
 
 // Formatador de dia criado uma vez (antes nascia um por linha). Mesma saída do
 // diaLocal de db-core: AAAA-MM-DD no fuso da academia.
@@ -133,35 +134,40 @@ async function registrarTreino({ academyId, alunoId, alunoNome, tipo, minutos, e
   if (!Number.isFinite(min) || min < 1 || min > 300) throw erroValidacao('Informe a duração entre 1 e 300 minutos.');
   const dataTreino = dataValida(dataHora);
   const elegiveis = await exerciciosElegiveis(alunoId, nomeTreino, sanearExerciciosTreino(exercicios));
-  const restanteDia = Math.max(0, XP_TETO_DIARIO - await xpDoDia(alunoId, dataTreino));
-  const exerciciosSaneados = elegiveis.slice(0, Math.floor(restanteDia / XP_POR_EXERCICIO));
-  const xpGanho = exerciciosSaneados.length * XP_POR_EXERCICIO;
+  // Ler o XP do dia e gravar o treino é uma seção crítica por aluno: sem a fila, POSTs simultâneos liam o mesmo
+  // total e todos gravavam XP, furando o teto diário.
+  const gravado = await emSerie(String(alunoId), async () => {
+    const restanteDia = Math.max(0, XP_TETO_DIARIO - await xpDoDia(alunoId, dataTreino));
+    const exerciciosSaneados = elegiveis.slice(0, Math.floor(restanteDia / XP_POR_EXERCICIO));
+    const xpGanho = exerciciosSaneados.length * XP_POR_EXERCICIO;
 
-  const base = {
-    id: crypto.randomUUID(),
-    academy_id: academyId,
-    aluno_id: alunoId,
-    aluno_nome: alunoNome,
-    tipo: nomeTreino,
-    minutos: min,
-    data_hora: dataTreino
-  };
-  let row;
-  try {
-    row = await sbFetch('treinos', { method: 'POST', single: true, body: { ...base, xp: xpGanho, exercicios: exerciciosSaneados } });
-  } catch (err) {
-    if (colAusente(err, 'exercicios')) {
-      try {
-        row = await sbFetch('treinos', { method: 'POST', single: true, body: { ...base, xp: xpGanho } });
-      } catch (err2) {
-        if (colAusente(err2, 'xp')) row = await sbFetch('treinos', { method: 'POST', single: true, body: base });
-        else throw err2;
-      }
-    } else if (colAusente(err, 'xp')) {
-      row = await sbFetch('treinos', { method: 'POST', single: true, body: { ...base, exercicios: exerciciosSaneados } });
-    } else throw err;
-  }
-  return mapTreino(row);
+    const base = {
+      id: crypto.randomUUID(),
+      academy_id: academyId,
+      aluno_id: alunoId,
+      aluno_nome: alunoNome,
+      tipo: nomeTreino,
+      minutos: min,
+      data_hora: dataTreino
+    };
+    let row;
+    try {
+      row = await sbFetch('treinos', { method: 'POST', single: true, body: { ...base, xp: xpGanho, exercicios: exerciciosSaneados } });
+    } catch (err) {
+      if (colAusente(err, 'exercicios')) {
+        try {
+          row = await sbFetch('treinos', { method: 'POST', single: true, body: { ...base, xp: xpGanho } });
+        } catch (err2) {
+          if (colAusente(err2, 'xp')) row = await sbFetch('treinos', { method: 'POST', single: true, body: base });
+          else throw err2;
+        }
+      } else if (colAusente(err, 'xp')) {
+        row = await sbFetch('treinos', { method: 'POST', single: true, body: { ...base, exercicios: exerciciosSaneados } });
+      } else throw err;
+    }
+    return row;
+  });
+  return mapTreino(gravado);
 }
 
 async function getTreinosAluno(alunoId, limit = 30) {
