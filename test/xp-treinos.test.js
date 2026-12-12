@@ -14,9 +14,13 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { mock } = require('node:test');
 
 const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'fitgesty-xp-'));
 process.env.FITGESTY_LOCAL_DB_PATH = path.join(tmpDir, 'db.json');
+
+// Fuso fixo (UTC-04:00, sem horário de verão): os testes de data dependem dele e não do relógio da máquina.
+process.env.APP_TZ = 'America/Campo_Grande';
 
 const db = require('../backend/db');
 const { diaLocal } = require('../backend/db-core');
@@ -98,12 +102,23 @@ test('erro: tipo vazio, duração inválida e itens malformados continuam sem XP
   assert.equal(t.xp, 0);
 });
 
+// Executa fn com o relógio congelado em `quando` (Date.now() e new Date() mockados) e sempre o restaura.
+async function comRelogio(quando, fn) {
+  mock.timers.enable({ apis: ['Date'], now: quando });
+  try { return await fn(); } finally { mock.timers.reset(); }
+}
+const H = 3600000;
+
 test('resumo: dias ativos e streak saem idênticos ao cálculo de referência (formatador único)', async () => {
+  assert.equal(db.TZ_APP, 'America/Campo_Grande');
   const aluno = await novoAluno();
-  const agora = Date.now();
-  const datas = [1, 2, 3, 5].map(d => new Date(agora - d * 86400000 - 3600000).toISOString());
-  for (const dataHora of datas) await enviar(aluno, { tipo: 'Cardio', exercicios: [], dataHora });
-  const resumo = await db.getResumoAluno(aluno.alunoId);
+  // Relógio fixo ao meio-dia do fuso da academia: o resultado não depende da hora em que o teste roda.
+  const agora = new Date('2026-12-11T12:00:00-04:00').getTime();
+  const datas = [1, 2, 3, 5].map(d => new Date(agora - d * 86400000 - H).toISOString());
+  const resumo = await comRelogio(agora, async () => {
+    for (const dataHora of datas) await enviar(aluno, { tipo: 'Cardio', exercicios: [], dataHora });
+    return db.getResumoAluno(aluno.alunoId);
+  });
   const esperado = Array.from(new Set(datas.map(diaLocal))).sort();
   assert.deepEqual(resumo.diasAtivos, esperado);
   assert.equal(resumo.streak, 3, 'ontem, anteontem e 3 dias atrás seguidos; hoje ainda sem treino não quebra');
@@ -112,6 +127,31 @@ test('resumo: dias ativos e streak saem idênticos ao cálculo de referência (f
   assert.doesNotMatch(fonte, /toLocaleDateString/, 'sem formatador criado por chamada');
   assert.match(fonte, /new Intl\.DateTimeFormat\(/);
 });
+
+// Bordas do dia: o "dia" do treino é o do fuso da academia, não o UTC nem o da máquina.
+for (const [rotulo, agoraIso, hoje, ontem, anteontem] of [
+  ['23:30', '2026-12-11T23:30:00-04:00', '2026-12-11', '2026-12-10', '2026-12-09'],
+  ['00:30', '2026-12-12T00:30:00-04:00', '2026-12-12', '2026-12-11', '2026-12-10'],
+]) {
+  test(`borda: streak e dias ativos corretos com o relógio em ${rotulo} no fuso da academia`, async () => {
+    const aluno = await novoAluno();
+    const agora = new Date(agoraIso).getTime();
+    const meioDia = (dia) => new Date(`${dia}T12:00:00-04:00`).toISOString();
+    const r = await comRelogio(agora, async () => {
+      await enviar(aluno, { tipo: 'Cardio', exercicios: [], dataHora: meioDia(ontem) });
+      await enviar(aluno, { tipo: 'Cardio', exercicios: [], dataHora: meioDia(anteontem) });
+      const antes = await db.getResumoAluno(aluno.alunoId);
+      await enviar(aluno, { tipo: 'Cardio', exercicios: [], dataHora: new Date(agora).toISOString() });
+      return { antes, depois: await db.getResumoAluno(aluno.alunoId) };
+    });
+    assert.equal(r.antes.streak, 2, `${rotulo}: hoje sem treino não quebra a sequência`);
+    assert.equal(r.antes.treinosHoje.length, 0);
+    assert.deepEqual(r.antes.diasAtivos, [anteontem, ontem]);
+    assert.equal(r.depois.streak, 3, `${rotulo}: treino agora conta como hoje (${hoje})`);
+    assert.equal(r.depois.treinosHoje.length, 1);
+    assert.deepEqual(r.depois.diasAtivos, [anteontem, ontem, hoje]);
+  });
+}
 
 test('front: finalizar treino envia só os exercícios concluídos (lista vazia se nenhum)', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'frontend', 'public', 'aluno.js'), 'utf8');
