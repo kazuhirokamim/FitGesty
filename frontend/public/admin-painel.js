@@ -317,7 +317,7 @@ const ESTATISTICAS_CATRACA_ESPERA_MS = 3000;
 function buscarEstatisticasComLimite() {
   const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
   const pedido = Promise.resolve(reqAdmin('/api/catraca/estatisticas', 'GET', null, ctrl ? { signal: ctrl.signal } : undefined));
-  if (typeof setTimeout !== 'function') return pedido;
+  if (typeof setTimeout !== 'function' || typeof clearTimeout !== 'function') return pedido;
   let timer;
   const limite = new Promise((_, rejeitar) => {
     timer = setTimeout(() => {
@@ -355,7 +355,7 @@ function redesenharQuandoChegarem(busca, usadas) {
   const redesenho = busca.then((stats) => {
     if (estatCatraca.dados !== usadas && ultimoStatusCatraca) renderCatraca(ultimoStatusCatraca, stats);
   }).catch(() => {});
-  if (typeof setTimeout !== 'function') return redesenho;
+  if (typeof setTimeout !== 'function' || typeof clearTimeout !== 'function') return redesenho;
   let timer;
   const folga = new Promise((resolver) => { timer = setTimeout(resolver, ESTATISTICAS_CATRACA_ESPERA_MS); });
   return Promise.race([redesenho, folga]).finally(() => clearTimeout(timer));

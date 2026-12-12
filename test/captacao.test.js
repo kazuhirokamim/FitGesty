@@ -657,7 +657,7 @@ test('frontend: painel admin Alunos interessados oculta no Starter e renderiza s
     renderEquipamentos() {}, renderReservas() {}, renderFinanceiro() {}, renderTabelaDespesas() {},
     renderCatraca() {}, renderAvisos() {},
     reqAdmin: async (u) => { reqCalls.push(u); return []; },
-    Promise, Date, console, setTimeout
+    Promise, Date, console, setTimeout, clearTimeout
   };
   painelSb.window.FGAdminCaptacao = { load: async () => { captacaoReloads++; }, render() {} };
   vm.createContext(painelSb);
